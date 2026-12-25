@@ -4,6 +4,7 @@
  */
 import type { RejectedFile } from '../../api/types'
 import { Badge } from '../../ui'
+import { t, tMessage } from '../../i18n'
 
 export interface RejectedListProps {
   rejected: RejectedFile[]
@@ -20,20 +21,20 @@ export function RejectedList({ rejected }: RejectedListProps) {
   return (
     <div className="rejected">
       <div className="rejected__head">
-        <span className="rejected__title">Rejected files</span>
+        <span className="rejected__title">{t('Rejected files')}</span>
         <Badge tone="bad">{rejected.length}</Badge>
       </div>
 
       <div className="rejected__note">
         <span aria-hidden>⚠</span>
-        <span>{RAW_ONLY_MESSAGE}</span>
+        <span>{t(RAW_ONLY_MESSAGE)}</span>
       </div>
 
       <div className="rejected__list">
         {rejected.map((r) => (
           <div key={r.path} className="rejected__item" title={r.path}>
             <span className="rejected__path">{r.path}</span>
-            <span className="rejected__reason">{r.reason || 'Rejected by RAW validation.'}</span>
+            <span className="rejected__reason">{tMessage(r.reason || 'Rejected by RAW validation.')}</span>
           </div>
         ))}
       </div>

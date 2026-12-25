@@ -10,6 +10,7 @@ import { Badge, Button, Card } from '../../ui'
 import { MotionFeedback } from './MotionFeedback'
 import { SrRatioInput, formatRatio } from './SrRatioInput'
 import './process.css'
+import { t } from '../../i18n'
 
 export interface ProcessPanelProps {
   srRatio: number
@@ -34,10 +35,10 @@ function achievableTone(fraction: number | null): Tone {
 }
 
 function achievableNote(fraction: number | null): string {
-  if (fraction == null) return 'Measuring achievable resolution…'
-  if (fraction >= 0.95) return 'Motion supports the requested ratio.'
-  if (fraction >= 0.8) return 'Near the limit — output may be slightly softer than requested.'
-  return 'Insufficient subpixel diversity; lower the ratio or add well-shifted frames.'
+  if (fraction == null) return t('Measuring achievable resolution…')
+  if (fraction >= 0.95) return t('Motion supports the requested ratio.')
+  if (fraction >= 0.8) return t('Near the limit — output may be slightly softer than requested.')
+  return t('Insufficient subpixel diversity; lower the ratio or add well-shifted frames.')
 }
 
 export function ProcessPanel({
@@ -55,24 +56,27 @@ export function ProcessPanel({
   const tone = achievableTone(supported)
 
   return (
-    <Card title="Super-Resolution">
+    <Card title={t('Super-Resolution')}>
       <div className="stack">
         <SrRatioInput value={srRatio} onChange={onSrRatioChange} disabled={busy} />
 
         {/* Requested vs achievable ------------------------------------------- */}
         <div className="sr-feedback">
           <div className="sr-feedback__head">
-            <span className="field__label">Requested vs achievable</span>
+            <span className="field__label">{t('Requested vs achievable')}</span>
             {achievable != null && (
-              <Badge tone={tone}>achievable ~{formatRatio(achievable)}</Badge>
+              <Badge tone={tone}>{t('achievable ~{v}', { v: formatRatio(achievable) })}</Badge>
             )}
           </div>
           {achievable == null ? (
             <span className="tiny muted">{achievableNote(null)}</span>
           ) : (
             <span className="tiny muted">
-              Requested {formatRatio(srRatio)} · achievable ~{formatRatio(achievable)}
-              {supported != null && ` (${Math.round(supported * 100)}% of request)`} —{' '}
+              {t('Requested {r} · achievable ~{a}', {
+                r: formatRatio(srRatio),
+                a: formatRatio(achievable)
+              })}
+              {supported != null && ` ${t('({p}% of request)', { p: Math.round(supported * 100) })}`} —{' '}
               {achievableNote(supported)}
             </span>
           )}
@@ -89,10 +93,10 @@ export function ProcessPanel({
             disabled={!canProcess || busy}
             className="grow"
           >
-            {busy ? 'Processing…' : 'Process'}
+            {busy ? t('Processing…') : t('Process')}
           </Button>
           <Button variant="danger" onClick={onCancel} disabled={!busy}>
-            Cancel
+            {t('Cancel')}
           </Button>
         </div>
       </div>

@@ -12,6 +12,7 @@
  */
 import type { Alignment } from '../../api/types'
 import { Badge } from '../../ui'
+import { t, tMessage } from '../../i18n'
 
 export interface AlignmentViewProps {
   alignment: Alignment
@@ -21,6 +22,13 @@ const TONE: Record<Alignment['level'], 'ok' | 'warn' | 'bad'> = {
   ok: 'ok',
   warn: 'warn',
   bad: 'bad'
+}
+
+/** Badge text of an alignment level (OK / WARN / BAD). */
+export function levelLabel(level: Alignment['level']): string {
+  const key = `level_${level}`
+  const text = t(key)
+  return text === key ? level.toUpperCase() : text
 }
 
 function num(v: number, digits = 3): string {
@@ -44,23 +52,23 @@ export function AlignmentView({ alignment }: AlignmentViewProps) {
   return (
     <div className="stack align">
       <div className="row row--between">
-        <h3 className="result__section-title">Alignment</h3>
-        <Badge tone={TONE[level]}>{level.toUpperCase()}</Badge>
+        <h3 className="result__section-title">{t('Alignment')}</h3>
+        <Badge tone={TONE[level]}>{levelLabel(level)}</Badge>
       </div>
 
       <div className={`align__summary align__summary--${level}`}>
         <div className="align__score-block">
           <div className="align__score">{pct(score)}</div>
-          <div className="align__score-label">alignment score</div>
+          <div className="align__score-label">{t('alignment score')}</div>
         </div>
         <div className="align__verdict">
-          <div className="align__message">{message || '—'}</div>
+          <div className="align__message">{tMessage(message) || '—'}</div>
           <div className="align__subs">
             <span>
-              mean ZNCC <strong className="mono">{num(mean_zncc)}</strong>
+              {t('mean ZNCC')} <strong className="mono">{num(mean_zncc)}</strong>
             </span>
             <span>
-              min ZNCC <strong className="mono">{num(min_zncc)}</strong>
+              {t('min ZNCC')} <strong className="mono">{num(min_zncc)}</strong>
             </span>
           </div>
         </div>
@@ -68,16 +76,19 @@ export function AlignmentView({ alignment }: AlignmentViewProps) {
 
       <div className="align__frames">
         <div className="row row--between">
-          <h4 className="align__frames-title">Per-frame</h4>
+          <h4 className="align__frames-title">{t('Per-frame')}</h4>
           <span className="small faint">
-            {frames.filter((f) => f.used).length}/{frames.length} kept
+            {t('{used}/{total} kept', {
+              used: frames.filter((f) => f.used).length,
+              total: frames.length
+            })}
           </span>
         </div>
 
         {frames.length === 0 ? (
           <div className="result__notice">
             <span aria-hidden="true">ℹ</span>
-            <span>No per-frame alignment data was reported.</span>
+            <span>{t('No per-frame alignment data was reported.')}</span>
           </div>
         ) : (
           <ul className="align__list">
@@ -89,7 +100,7 @@ export function AlignmentView({ alignment }: AlignmentViewProps) {
                   key={`${f.id}-${i}`}
                   className={`align__row${f.used ? '' : ' align__row--dropped'}`}
                 >
-                  <span className="align__id" title={`Frame ${f.id}`}>
+                  <span className="align__id" title={t('Frame {id}', { id: f.id })}>
                     #{f.id}
                   </span>
                   <span className="align__bar" aria-hidden="true">
@@ -99,14 +110,14 @@ export function AlignmentView({ alignment }: AlignmentViewProps) {
                     />
                   </span>
                   <span className="align__zncc mono">{num(f.zncc)}</span>
-                  <span className="align__meta mono" title="alignment residual">
+                  <span className="align__meta mono" title={t('alignment residual')}>
                     ±{num(f.residual, 2)} px
                   </span>
-                  <span className="align__meta mono" title="shift (x, y)">
+                  <span className="align__meta mono" title={t('shift (x, y)')}>
                     {shiftText(f.shift)}
                   </span>
                   <span className={`align__flag${f.used ? ' align__flag--used' : ''}`}>
-                    {f.used ? 'kept' : 'dropped'}
+                    {f.used ? t('kept') : t('dropped')}
                   </span>
                 </li>
               )

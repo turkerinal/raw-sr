@@ -8,9 +8,10 @@
  */
 import type { Alignment, ResultPayload, ViewTransform } from '../../api/types'
 import { Badge, Button, Card, EmptyState, Slider, ZoomPanView } from '../../ui'
-import { AlignmentView } from './AlignmentView'
+import { AlignmentView, levelLabel } from './AlignmentView'
 import { MetricsGrid } from './MetricsGrid'
 import './result.css'
+import { rich, t, tMessage } from '../../i18n'
 
 export interface ResultPanelProps {
   result: ResultPayload | null
@@ -42,11 +43,11 @@ function engineText(metrics: {
   // The 2x default MAP solver runs on CUDA and never uses the OpenCL drizzle
   // scatter, so opencl_scatter reads 'unavailable' for it; name it instead.
   if (metrics.fusion === 'map') {
-    return metrics.cfa_kr_engine === 'cpu' ? 'MAP solver (CPU)' : 'MAP solver (CUDA GPU)'
+    return metrics.cfa_kr_engine === 'cpu' ? t('MAP solver (CPU)') : t('MAP solver (CUDA GPU)')
   }
   // MAP was meant to run but could not (e.g. too little free VRAM): say so.
   if (typeof metrics.fusion_reason === 'string' && metrics.fusion_reason.includes('fell back')) {
-    return `Drizzle — ${metrics.fusion_reason}`
+    return `Drizzle — ${tMessage(metrics.fusion_reason)}`
   }
   if (metrics.opencl_scatter === 'gpu') {
     const device =
@@ -55,8 +56,8 @@ function engineText(metrics: {
         : null
     return device ? `GPU (OpenCL) — ${device}` : 'GPU (OpenCL)'
   }
-  if (metrics.opencl_scatter === 'cpu') return 'CPU (OpenCL declined)'
-  if (metrics.opencl_scatter === 'unavailable') return 'CPU (OpenCL unavailable)'
+  if (metrics.opencl_scatter === 'cpu') return t('CPU (OpenCL declined)')
+  if (metrics.opencl_scatter === 'unavailable') return t('CPU (OpenCL unavailable)')
   return null
 }
 
@@ -71,12 +72,12 @@ function ghostText(metrics: {
   robust_reason?: unknown
 }): string | null {
   if (typeof metrics.robust_active !== 'boolean') return null
-  const state = metrics.robust_active ? 'ON' : 'OFF'
+  const state = t(metrics.robust_active ? 'ON' : 'OFF')
   const reason =
     typeof metrics.robust_reason === 'string' && metrics.robust_reason
       ? metrics.robust_reason
       : null
-  return reason ? `${state} — ${reason}` : state
+  return reason ? `${state} — ${tMessage(reason)}` : state
 }
 
 /**
@@ -90,12 +91,12 @@ function refinementText(metrics: {
   ibp_iterations?: unknown
 }): string | null {
   if (typeof metrics.ibp_summary === 'string' && metrics.ibp_summary.trim()) {
-    return metrics.ibp_summary.trim()
+    return tMessage(metrics.ibp_summary.trim())
   }
   if (typeof metrics.ibp_iterations === 'number' && Number.isFinite(metrics.ibp_iterations)) {
     return metrics.ibp_iterations > 0
-      ? `${metrics.ibp_iterations} sweep${metrics.ibp_iterations === 1 ? '' : 's'}`
-      : 'off (0 sweeps)'
+      ? t(metrics.ibp_iterations === 1 ? '{n} sweep' : '{n} sweeps', { n: metrics.ibp_iterations })
+      : t('off (0 sweeps)')
   }
   return null
 }
@@ -115,7 +116,7 @@ function depositText(metrics: {
     typeof metrics.drizzle_subsamples === 'number' &&
     Number.isFinite(metrics.drizzle_subsamples)
   ) {
-    parts.push(`${metrics.drizzle_subsamples} sub-samples/axis`)
+    parts.push(t('{n} sub-samples/axis', { n: metrics.drizzle_subsamples }))
   }
   if (
     typeof metrics.drizzle_pixfrac === 'number' &&
@@ -131,7 +132,7 @@ function metricLine(label: string, value: string | null) {
   if (!value) return null
   return (
     <div className="metric" style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-      <span className="metric__label">{label}</span>
+      <span className="metric__label">{t(label)}</span>
       <span className="metric__value" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
         {value}
       </span>
@@ -164,23 +165,26 @@ function noiseText(metrics: { frame_noise_sigma?: unknown }): string | null {
   const lo = Math.min(...vals)
   const hi = Math.max(...vals)
   const fmt = (v: number): string => (v >= 0.01 ? v.toFixed(3) : v.toExponential(1))
-  return `${vals.length} kept frame${vals.length === 1 ? '' : 's'} · σ ${fmt(lo)}${
-    hi > lo ? `–${fmt(hi)}` : ''
-  } (linear)`
+  return t(
+    vals.length === 1
+      ? '{n} kept frame · σ {range} (linear)'
+      : '{n} kept frames · σ {range} (linear)',
+    { n: vals.length, range: hi > lo ? `${fmt(lo)}–${fmt(hi)}` : fmt(lo) }
+  )
 }
 
 /** Weight spread: max/min of the normalised fusion weights, 1.00 = uniform. */
 function spreadText(metrics: { fusion_weight_spread?: unknown }): string | null {
   const v = metrics.fusion_weight_spread
   if (!finite(v) || v <= 0) return null
-  return `${v.toFixed(2)}× (1.00 = uniform weighting)`
+  return t('{v}× (1.00 = uniform weighting)', { v: v.toFixed(2) })
 }
 
 export function ResultPanel({ result, viewTransform, onViewTransformChange, onExport, busy }: ResultPanelProps) {
   if (!result) {
     return (
-      <Card title="Result">
-        <EmptyState icon="✨" title="No result yet" hint="Process a burst to see the super-resolved image." />
+      <Card title={t('Result')}>
+        <EmptyState icon="✨" title={t('No result yet')} hint={t('Process a burst to see the super-resolved image.')} />
       </Card>
     )
   }
@@ -214,15 +218,15 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
 
   return (
     <Card
-      title="Result"
+      title={t('Result')}
       hint={`${images.width}×${images.height}`}
       actions={
         <div className="row">
           <Button size="sm" onClick={() => onExport('master')} disabled={busy}>
-            Export Master (Linear)
+            {t('Export Master (Linear)')}
           </Button>
           <Button size="sm" variant="primary" onClick={() => onExport('baked')} disabled={busy}>
-            Export Baked
+            {t('Export Baked')}
           </Button>
         </div>
       }
@@ -232,9 +236,12 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
           <div className="warning-banner">
             <span aria-hidden="true">⚠</span>
             <span>
-              Low coverage: only <strong>{report.used_frames}</strong> of{' '}
-              <strong>{report.total_frames}</strong> frames were usable. Super-resolution gain may be
-              reduced.
+              {rich(
+                t(
+                  'Low coverage: only **{used}** of **{total}** frames were usable. Super-resolution gain may be reduced.',
+                  { used: report.used_frames, total: report.total_frames }
+                )
+              )}
             </span>
           </div>
         )}
@@ -242,7 +249,7 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
         {report.roi_clipped && (
           <div className="result__notice">
             <span aria-hidden="true">ℹ</span>
-            <span>The target ROI extended past the frame bounds and was clipped.</span>
+            <span>{t('The target ROI extended past the frame bounds and was clipped.')}</span>
           </div>
         )}
 
@@ -250,8 +257,12 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
           <div className="warning-banner" style={{ color: '#f4d58a' }}>
             <span aria-hidden="true">⚠</span>
             <span>
-              <strong>Memory heads-up (not fatal):</strong> {memoryWarning} The result was produced
-              — reduce the SR ratio or the ROI next time if the machine felt short on memory.
+              {rich(
+                t(
+                  '**Memory heads-up (not fatal):** {warning} The result was produced — reduce the SR ratio or the ROI next time if the machine felt short on memory.',
+                  { warning: tMessage(memoryWarning) }
+                )
+              )}
             </span>
           </div>
         )}
@@ -260,9 +271,14 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
           <div className="warning-banner">
             <span aria-hidden="true">⚠</span>
             <span>
-              The MAP solver could not run ({mapOutOfMemory ? 'not enough GPU memory' : 'GPU error'}),
-              so this result uses the simpler drizzle method.{' '}
-              {mapOutOfMemory && 'Close other programs that use the GPU or choose a smaller ROI, then process again.'}
+              {t(
+                'The MAP solver could not run ({why}), so this result uses the simpler drizzle method.',
+                { why: t(mapOutOfMemory ? 'not enough GPU memory' : 'GPU error') }
+              )}{' '}
+              {mapOutOfMemory &&
+                t(
+                  'Close other programs that use the GPU or choose a smaller ROI, then process again.'
+                )}
             </span>
           </div>
         )}
@@ -275,25 +291,33 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
         {/* 2 — Comparison: two panes, each independently zoomable */}
         <div className="stack">
           <div className="row row--between">
-            <h3 className="result__section-title">Comparison</h3>
-            <span className="small faint">each pane zooms independently</span>
+            <h3 className="result__section-title">{t('Comparison')}</h3>
+            <span className="small faint">{t('each pane zooms independently')}</span>
           </div>
           <div className="result__compare">
             <div className="result__pane">
-              <h4 className="result__pane-title">Before (reference)</h4>
+              <h4 className="result__pane-title">{t('Before (reference)')}</h4>
               <span className="small faint">
-                One frame, {Number(report.ratio)}× upsampled for viewing — no sharpening or detail
-                added; crisp grain here is sensor noise.
+                {t(
+                  'One frame, {ratio}× upsampled for viewing — no sharpening or detail added; crisp grain here is sensor noise.',
+                  { ratio: Number(report.ratio) }
+                )}
               </span>
-              <ZoomPanView src={images.before} alt="Before — reference frame" />
+              <ZoomPanView src={images.before} alt={t('Before — reference frame')} />
             </div>
             <div className="result__pane">
-              <h4 className="result__pane-title">After (super-resolved)</h4>
+              <h4 className="result__pane-title">{t('After (super-resolved)')}</h4>
               <span className="small faint">
-                {report.used_frames}/{report.total_frames} frames fused at {Number(report.ratio)}×
-                — noise averaged out; extra resolution comes only from real sub-pixel shifts.
+                {t(
+                  '{used}/{total} frames fused at {ratio}× — noise averaged out; extra resolution comes only from real sub-pixel shifts.',
+                  {
+                    used: report.used_frames,
+                    total: report.total_frames,
+                    ratio: Number(report.ratio)
+                  }
+                )}
               </span>
-              <ZoomPanView src={images.fused} alt="After — super-resolved result" />
+              <ZoomPanView src={images.fused} alt={t('After — super-resolved result')} />
             </div>
           </div>
         </div>
@@ -303,10 +327,11 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
         {/* 3 — Metrics */}
         <MetricsGrid report={report} />
         <p className="small faint result__metric-note">
-          <strong>Detail vs Single</strong> is the high-frequency energy above one frame&apos;s
-          Nyquist versus that same frame bicubically upscaled — real added resolution, not
-          sharpening. On a normal handheld burst the stricter held-out test (predict an unused frame
-          vs a denoised stack of the rest) reads ≈ 0 dB, so no held-out gain is claimed here.
+          {rich(
+            t(
+              '**Detail vs Single** is the high-frequency energy above one frame’s Nyquist versus that same frame bicubically upscaled — real added resolution, not sharpening. On a normal handheld burst the stricter held-out test (predict an unused frame vs a denoised stack of the rest) reads ≈ 0 dB, so no held-out gain is claimed here.'
+            )
+          )}
         </p>
         {metricLine('Fusion engine', engine)}
         {/* IBP and the drizzle deposit belong to the demosaic_drizzle path;
@@ -316,7 +341,7 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
         {metricLine('Ghost suppression', ghost)}
 
         <details className="result__advanced">
-          <summary>Advanced</summary>
+          <summary>{t('Advanced')}</summary>
           <div className="stack">
             {metricLine('Detail vs denoised stack (acutance)', stackDetail ? `${stackDetail} dB` : null)}
             {metricLine('Sharpness vs denoised stack', stackSharpness ? `${stackSharpness}×` : null)}
@@ -324,14 +349,13 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
             {metricLine('Weight spread', spread)}
             {detailVsSingle === null || detailVsSingle === undefined ? (
               <div className="small faint">
-                Detail vs single unavailable: this backend did not report it.
+                {t('Detail vs single unavailable: this backend did not report it.')}
               </div>
             ) : null}
             <div className="small faint">
-              Held-out prediction gain is not computed in-app (it needs a full leave-one-out
-              reconstruction). Measured on the real handheld burst it is ≈ 0 dB, and the older
-              +3.6 dB figure was a border artefact of the whole-frame metric — see
-              docs/IBP_AND_HELDOUT.md §7.
+              {t(
+                'Held-out prediction gain is not computed in-app (it needs a full leave-one-out reconstruction). Measured on the real handheld burst it is ≈ 0 dB, and the older +3.6 dB figure was a border artefact of the whole-frame metric — see docs/IBP_AND_HELDOUT.md §7.'
+              )}
             </div>
           </div>
         </details>
@@ -341,11 +365,11 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
         {/* 4 — View transform */}
         <div className="stack result__view">
           <div className="row row--between">
-            <h3 className="result__section-title">View Transform</h3>
-            <span className="small faint">Live · non-destructive</span>
+            <h3 className="result__section-title">{t('View Transform')}</h3>
+            <span className="small faint">{t('Live · non-destructive')}</span>
           </div>
           <Slider
-            label="Gamma"
+            label={t('Gamma')}
             min={1}
             max={4}
             step={0.05}
@@ -354,7 +378,7 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
             format={(v) => v.toFixed(2)}
           />
           <Slider
-            label="Brightness"
+            label={t('Brightness')}
             min={-1}
             max={1}
             step={0.02}
@@ -363,7 +387,7 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
             format={(v) => v.toFixed(2)}
           />
           <Slider
-            label="Contrast"
+            label={t('Contrast')}
             min={0}
             max={2}
             step={0.02}
@@ -378,20 +402,20 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
         {/* 5 — Quality map (bottom) */}
         <div className="stack result__quality">
           <div className="row row--between">
-            <h3 className="result__section-title">Quality map</h3>
+            <h3 className="result__section-title">{t('Quality map')}</h3>
             <div className="row">
-              <span className="small faint">per-pixel alignment quality</span>
-              <Badge tone={TONE[alignment.level]}>{alignment.level.toUpperCase()}</Badge>
+              <span className="small faint">{t('per-pixel alignment quality')}</span>
+              <Badge tone={TONE[alignment.level]}>{levelLabel(alignment.level)}</Badge>
             </div>
           </div>
           {qualityMap ? (
             <div className="canvas-wrap">
-              <img src={qualityMap} alt="Per-pixel alignment-quality heatmap" />
+              <img src={qualityMap} alt={t('Per-pixel alignment-quality heatmap')} />
             </div>
           ) : (
             <div className="result__notice">
               <span aria-hidden="true">ℹ</span>
-              <span>No alignment-quality map was reported for this result.</span>
+              <span>{t('No alignment-quality map was reported for this result.')}</span>
             </div>
           )}
         </div>

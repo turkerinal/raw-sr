@@ -29,7 +29,7 @@ raw-sr takes the opposite approach. A handheld burst of RAW frames contains real
 - Optional classical (non-neural) RL-TV deconvolution + starlet wavelet sharpening.
 - Shows per-frame agreement (ZNCC), alignment quality and motion-sufficiency warnings; rejects mismatched frames automatically.
 - Exports a 16-bit linear master TIFF and a display-transformed TIFF.
-- Electron + React desktop UI over a local FastAPI backend; everything runs on your own machine.
+- Electron + React desktop UI in English and Turkish over a local FastAPI backend; everything runs on your own machine.
 
 ## How it works
 

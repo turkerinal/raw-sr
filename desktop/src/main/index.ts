@@ -9,8 +9,7 @@ import {
   dialog,
   ipcMain,
   Menu,
-  shell,
-  type MenuItemConstructorOptions
+  shell
 } from 'electron'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
@@ -21,6 +20,8 @@ import { get as httpGet } from 'node:http'
 import { join, resolve, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { IPC, RAW_EXTENSIONS } from '../shared/ipc'
+import { iconPath, installMenuEntry, menuEntryMissing, refreshMenuEntry } from './menuEntry'
+import { setLang, tr } from './strings'
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 
@@ -265,7 +266,7 @@ function errorPage(message: string): string {
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>raw_sr — backend failed to start</title>
+    <title>${tr('raw-sr — backend failed to start')}</title>
     <style>
       :root { color-scheme: dark; }
       body {
@@ -286,8 +287,8 @@ function errorPage(message: string): string {
   </head>
   <body>
     <main>
-      <h1>raw_sr could not start its Python backend</h1>
-      <p>The super-resolution engine did not become ready. Fix the issue below and restart the app.</p>
+      <h1>${tr('raw-sr could not start its Python backend')}</h1>
+      <p>${tr('The super-resolution engine did not become ready. Fix the issue below and restart the app.')}</p>
       <pre>${escapeHtml(message)}</pre>
       <p>Tips: run <code>desktop/run.sh</code>, or set <code>RAW_SR_PYTHON</code> to a Python that has the backend requirements installed.</p>
     </main>
@@ -296,15 +297,21 @@ function errorPage(message: string): string {
   return 'data:text/html;charset=utf-8,' + encodeURIComponent(html)
 }
 
-function createWindow(): BrowserWindow {
+/**
+ * The page header doubles as the title bar, so the system frame is off. The
+ * startup-error page has no header and keeps the system frame.
+ */
+function createWindow(systemFrame = false): BrowserWindow {
   const win = new BrowserWindow({
     width: 1400,
     height: 900,
     minWidth: 1024,
     minHeight: 700,
     backgroundColor: '#0e1116',
-    title: 'raw_sr — RAW Multi-Frame Super-Resolution',
+    title: `raw-sr — ${tr('RAW Multi-Frame Super-Resolution')}`,
+    icon: iconPath(),
     show: false,
+    frame: systemFrame || process.platform === 'darwin',
     webPreferences: {
       preload: join(__dirname, '../preload/index.mjs'),
       sandbox: false,
@@ -318,6 +325,10 @@ function createWindow(): BrowserWindow {
   setTimeout(() => {
     if (!win.isDestroyed() && !win.isVisible()) win.show()
   }, 5000).unref()
+
+  if (process.platform !== 'darwin') addShortcuts(win)
+  win.on('maximize', () => win.webContents.send(IPC.maximizedChanged, true))
+  win.on('unmaximize', () => win.webContents.send(IPC.maximizedChanged, false))
 
   // Open external links in the OS browser, never inside the app window.
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -344,40 +355,48 @@ function loadRenderer(win: BrowserWindow): void {
   loading.catch((err) => console.error('[main] failed to load renderer:', err))
 }
 
-function buildMenu(): void {
-  const template: MenuItemConstructorOptions[] = []
-  if (process.platform === 'darwin') template.push({ role: 'appMenu' })
-  template.push(
-    { role: 'fileMenu' },
-    { role: 'editMenu' },
-    { role: 'viewMenu' },
-    { role: 'windowMenu' },
-    {
-      label: 'Help',
-      submenu: [
-        {
-          label: 'About raw_sr',
-          click: () => {
-            const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0]
-            const detail =
-              `Electron ${process.versions.electron}\n` +
-              `Chromium ${process.versions.chrome}\n` +
-              `Node ${process.versions.node}\n` +
-              `Backend port: ${backendPort || 'not started'}`
-            void dialog
-              .showMessageBox(win, {
-                type: 'info',
-                title: 'About raw_sr',
-                message: 'raw_sr — RAW Multi-Frame Super-Resolution',
-                detail
-              })
-              .catch(() => undefined)
-          }
-        }
-      ]
-    }
-  )
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template))
+/**
+ * The classic File/Edit/View menu bar duplicated what the window already
+ * offers, so it is gone outside macOS. Its useful shortcuts live here; copy and
+ * paste in text fields are handled by Chromium itself.
+ */
+function addShortcuts(win: BrowserWindow): void {
+  win.webContents.on('before-input-event', (event, input) => {
+    if (input.type !== 'keyDown') return
+    const wc = win.webContents
+    const key = input.key.toLowerCase()
+    if (key === 'f11') win.setFullScreen(!win.isFullScreen())
+    else if (!input.control || input.alt) return
+    else if (key === 'q') win.close()
+    else if (input.shift && key === 'i') wc.toggleDevTools()
+    else if (key === '+' || key === '=') wc.setZoomLevel(Math.min(wc.getZoomLevel() + 0.5, 4))
+    else if (key === '-') wc.setZoomLevel(Math.max(wc.getZoomLevel() - 0.5, -3))
+    else if (key === '0') wc.setZoomLevel(0)
+    else return
+    event.preventDefault()
+  })
+}
+
+const PROJECT_URL = 'https://github.com/turkerinal/raw-sr'
+
+async function showAbout(win: BrowserWindow | null): Promise<void> {
+  const options = {
+    type: 'info' as const,
+    icon: iconPath(),
+    title: tr('About raw-sr'),
+    message: `raw-sr — ${tr('RAW Multi-Frame Super-Resolution')}`,
+    detail:
+      `${tr('Version')} ${app.getVersion()}\n` +
+      `${tr('Licence')}: Apache-2.0\n` +
+      `Electron ${process.versions.electron} · Chromium ${process.versions.chrome}`,
+    buttons: [tr('Close'), tr('Project page')],
+    defaultId: 0,
+    cancelId: 0
+  }
+  const { response } = win
+    ? await dialog.showMessageBox(win, options)
+    : await dialog.showMessageBox(options)
+  if (response === 1) await shell.openExternal(PROJECT_URL)
 }
 
 // --------------------------------------------------------------------------- //
@@ -390,23 +409,42 @@ function registerIpc(): void {
 
   ipcMain.handle(IPC.openRawFiles, async () => {
     const result = await dialog.showOpenDialog({
-      title: 'Select RAW burst',
+      title: tr('Select RAW burst'),
       properties: ['openFile', 'multiSelections'],
-      filters: [{ name: 'RAW images', extensions: [...RAW_EXTENSIONS] }]
+      filters: [{ name: tr('RAW images'), extensions: [...RAW_EXTENSIONS] }]
     })
     return result.canceled ? [] : result.filePaths
   })
 
   ipcMain.handle(IPC.saveFile, async (_e, defaultName: string) => {
     const result = await dialog.showSaveDialog({
-      title: 'Export',
+      title: tr('Export'),
       defaultPath: defaultName,
-      filters: [{ name: 'TIFF image', extensions: ['tiff', 'tif'] }]
+      filters: [{ name: tr('TIFF image'), extensions: ['tiff', 'tif'] }]
     })
     if (result.canceled || !result.filePath) return null
     const ext = extname(result.filePath).toLowerCase()
     return ext ? result.filePath : `${result.filePath}.tiff`
   })
+
+  ipcMain.handle(IPC.setLanguage, (_e, lang: unknown) => setLang(lang))
+  ipcMain.handle(IPC.windowAction, (e, action: unknown) => {
+    const win = BrowserWindow.fromWebContents(e.sender)
+    if (!win) return
+    if (action === 'minimize') win.minimize()
+    else if (action === 'close') win.close()
+    else if (action === 'toggle-maximize') {
+      if (win.isFullScreen()) win.setFullScreen(false)
+      else if (win.isMaximized()) win.unmaximize()
+      else win.maximize()
+    }
+  })
+  ipcMain.handle(IPC.isMaximized, (e) =>
+    Boolean(BrowserWindow.fromWebContents(e.sender)?.isMaximized())
+  )
+  ipcMain.handle(IPC.showAbout, (e) => showAbout(BrowserWindow.fromWebContents(e.sender)))
+  ipcMain.handle(IPC.menuEntryMissing, () => menuEntryMissing())
+  ipcMain.handle(IPC.installMenuEntry, () => installMenuEntry())
 
   ipcMain.handle(IPC.showItemInFolder, (_e, path: string) => {
     shell.showItemInFolder(path)
@@ -421,7 +459,8 @@ async function boot(): Promise<void> {
   if (process.platform === 'win32') app.setAppUserModelId('org.rawsr.desktop')
 
   registerIpc()
-  buildMenu()
+  if (process.platform !== 'darwin') Menu.setApplicationMenu(null)
+  refreshMenuEntry()
 
   let startupError: string | null = null
   try {
@@ -440,13 +479,13 @@ async function boot(): Promise<void> {
     startupError = (err as Error).message
   }
 
-  const win = createWindow()
+  const win = createWindow(startupError !== null)
 
   if (startupError) {
     const details = [startupError, backendLog.trim()].filter(Boolean).join('\n\n')
     console.error('[main] backend startup failed:\n' + details)
-    dialog.showErrorBox('raw_sr — backend failed to start', details || 'Unknown error')
-    void win.loadURL(errorPage(details || 'Unknown error'))
+    dialog.showErrorBox(tr('raw-sr — backend failed to start'), details || tr('Unknown error'))
+    void win.loadURL(errorPage(details || tr('Unknown error')))
   } else {
     loadRenderer(win)
   }
@@ -541,7 +580,7 @@ if (!gotLock) {
     .then(boot)
     .catch((err) => {
       console.error('[main] fatal startup error:', err)
-      dialog.showErrorBox('raw_sr — fatal error', String(err))
+      dialog.showErrorBox(tr('raw-sr — fatal error'), String(err))
       app.quit()
     })
 }

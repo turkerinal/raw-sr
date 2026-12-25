@@ -4,6 +4,7 @@
  */
 import type { MotionInfo } from '../../api/types'
 import { Badge } from '../../ui'
+import { t, tMessage } from '../../i18n'
 
 export interface MotionFeedbackProps {
   motion: MotionInfo | null
@@ -14,10 +15,10 @@ export function MotionFeedback({ motion }: MotionFeedbackProps) {
     return (
       <div className="sr-feedback">
         <div className="sr-feedback__head">
-          <span className="field__label">Motion sufficiency</span>
-          <Badge tone="neutral">no data</Badge>
+          <span className="field__label">{t('Motion sufficiency')}</span>
+          <Badge tone="neutral">{t('no data')}</Badge>
         </div>
-        <span className="tiny muted">Add frames to analyze sub-pixel shift between exposures.</span>
+        <span className="tiny muted">{t('Add frames to analyze sub-pixel shift between exposures.')}</span>
       </div>
     )
   }
@@ -25,15 +26,15 @@ export function MotionFeedback({ motion }: MotionFeedbackProps) {
   return (
     <div className="sr-feedback">
       <div className="sr-feedback__head">
-        <span className="field__label">Motion sufficiency</span>
+        <span className="field__label">{t('Motion sufficiency')}</span>
         <Badge tone={motion.sufficient ? 'ok' : 'warn'}>
-          {motion.sufficient ? 'sufficient' : 'insufficient'}
+          {motion.sufficient ? t('sufficient') : t('insufficient')}
         </Badge>
       </div>
-      <span className="tiny muted">{motion.message}</span>
+      <span className="tiny muted">{tMessage(motion.message)}</span>
       <div className="sr-feedback__stats">
-        <span className="mono tiny">avg shift {motion.avg_shift.toFixed(2)} px</span>
-        <span className="mono tiny">max shift {motion.max_shift.toFixed(2)} px</span>
+        <span className="mono tiny">{t('avg shift {v} px', { v: motion.avg_shift.toFixed(2) })}</span>
+        <span className="mono tiny">{t('max shift {v} px', { v: motion.max_shift.toFixed(2) })}</span>
       </div>
     </div>
   )

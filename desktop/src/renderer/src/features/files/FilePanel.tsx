@@ -9,6 +9,7 @@ import { Badge, Button, Card, EmptyState, Spinner } from '../../ui'
 import { FrameRow } from './FrameRow'
 import { RejectedList } from './RejectedList'
 import './files.css'
+import { t } from '../../i18n'
 
 export interface FilePanelProps {
   frames: FrameInfo[]
@@ -42,24 +43,24 @@ export function FilePanel({
 
   const addButton = (
     <Button variant="primary" onClick={onAddFiles} disabled={loading}>
-      {loading ? 'Loading…' : '+ Add RAW files'}
+      {loading ? t('Loading…') : t('+ Add RAW files')}
     </Button>
   )
 
   return (
     <Card
-      title="Frames"
-      hint={total > 0 ? `${active}/${total} active` : undefined}
+      title={t('Frames')}
+      hint={total > 0 ? t('{active}/{total} active', { active, total }) : undefined}
       actions={
         <Button variant="secondary" size="sm" onClick={onAddFiles} disabled={loading}>
-          + Add
+          {t('+ Add')}
         </Button>
       }
     >
       {loading && (
         <div className="files-loading">
           <Spinner />
-          <span>Reading RAW files…</span>
+          <span>{t('Reading RAW files…')}</span>
         </div>
       )}
 
@@ -67,18 +68,18 @@ export function FilePanel({
         <div>
           <EmptyState
             icon="🗂"
-            title="No RAW frames yet"
-            hint="Add a handheld burst of the same static scene (2–20 frames)."
+            title={t('No RAW frames yet')}
+            hint={t('Add a handheld burst of the same static scene (2–20 frames).')}
           />
           <div className="files-cta">{addButton}</div>
         </div>
       ) : (
         <>
           <div className="files-stats">
-            <Badge tone="neutral">{total} frame{total === 1 ? '' : 's'}</Badge>
-            <Badge tone={active > 0 ? 'ok' : 'bad'}>{active} active</Badge>
-            {blurry > 0 && <Badge tone="warn">{blurry} auto-blurry</Badge>}
-            {skipped > 0 && <Badge tone="neutral">{skipped} skipped</Badge>}
+            <Badge tone="neutral">{t(total === 1 ? '{n} frame' : '{n} frames', { n: total })}</Badge>
+            <Badge tone={active > 0 ? 'ok' : 'bad'}>{t('{n} active', { n: active })}</Badge>
+            {blurry > 0 && <Badge tone="warn">{t('{n} auto-blurry', { n: blurry })}</Badge>}
+            {skipped > 0 && <Badge tone="neutral">{t('{n} skipped', { n: skipped })}</Badge>}
           </div>
 
           <div className="frame-list" role="list">
@@ -98,8 +99,9 @@ export function FilePanel({
 
           {blurry > 0 && (
             <p className="tiny faint" style={{ marginTop: 10 }}>
-              Auto-flagged blurry frames are still used. Use “Skip” to override and exclude one;
-              “Include” restores it.
+              {t(
+                'Auto-flagged blurry frames are still used. Use “Skip” to override and exclude one; “Include” restores it.'
+              )}
             </p>
           )}
         </>

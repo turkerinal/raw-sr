@@ -7,6 +7,7 @@
  */
 import { useEffect, useState } from 'react'
 import { Slider } from '../../ui'
+import { t } from '../../i18n'
 
 export interface SrRatioInputProps {
   value: number
@@ -69,10 +70,10 @@ export function SrRatioInput({ value, onChange, disabled }: SrRatioInputProps) {
   return (
     <div className="sr-ratio">
       <div className="sr-ratio__head">
-        <span className="field__label">Super-resolution ratio</span>
+        <span className="field__label">{t('Super-resolution ratio')}</span>
         <span className="sr-ratio__value mono">
           {formatRatio(safeValue)}
-          {safeValue >= 3 ? ' (experimental)' : ''}
+          {safeValue >= 3 ? ` ${t('(experimental)')}` : ''}
         </span>
       </div>
 
@@ -83,7 +84,7 @@ export function SrRatioInput({ value, onChange, disabled }: SrRatioInputProps) {
           inputMode="decimal"
           value={draft}
           disabled={disabled}
-          aria-label="Super-resolution ratio"
+          aria-label={t('Super-resolution ratio')}
           onFocus={() => setFocused(true)}
           onChange={(e) => handleText(e.target.value)}
           onBlur={handleBlur}
@@ -92,7 +93,7 @@ export function SrRatioInput({ value, onChange, disabled }: SrRatioInputProps) {
       </div>
 
       <Slider
-        label="Fine-tune"
+        label={t('Fine-tune')}
         min={MIN_RATIO}
         max={sliderMax}
         step={SLIDER_STEP}
@@ -103,7 +104,9 @@ export function SrRatioInput({ value, onChange, disabled }: SrRatioInputProps) {
       />
 
       <span className="field__hint">
-        Recommended: 2× (default). 3×/4× are experimental and benefit from 20–40 frames. Type any value ≥ 1 or drag the slider.
+        {t(
+          'Recommended: 2× (default). 3×/4× are experimental and benefit from 20–40 frames. Type any value ≥ 1 or drag the slider.'
+        )}
       </span>
     </div>
   )

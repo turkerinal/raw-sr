@@ -14,6 +14,9 @@
  *
  * Set RAW_SR_SHOT_HIDDEN=1 to render without opening a window on the desktop.
  *
+ * RAW_SR_SHOT_LANG=en|tr picks the interface language (default en) and
+ * RAW_SR_SHOT_SIZE=1920x1080 the window size of a hidden run.
+ *
  * Optional: RAW_SR_PYTHON (backend interpreter), RAW_SR_SHOT_ROI="x,y,w,h".
  */
 const path = require('node:path')
@@ -26,6 +29,14 @@ if (!SHOT_DIR) throw new Error('RAW_SR_SHOT_DIR is required')
 const HIDDEN = process.env.RAW_SR_SHOT_HIDDEN === '1'
 if (HIDDEN) BrowserWindow.prototype.show = () => {}
 fs.mkdirSync(OUT_DIR, { recursive: true })
+// Own profile: never touch the settings of an installed raw-sr.
+app.setPath('userData', fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'raw-sr-shots-')))
+const LANG = process.env.RAW_SR_SHOT_LANG === 'tr' ? 'tr' : 'en'
+const TEXT = {
+  en: { ready: 'Engine ready', add: 'Add RAW Files…', target: 'Target', process: 'Process', before: 'Before (reference)', export: 'Export' },
+  tr: { ready: 'Motor hazır', add: 'RAW Dosyası Ekle…', target: 'Hedef', process: 'İşle', before: 'Önce (referans)', export: 'Aktar' }
+}[LANG]
+const [WIDTH, HEIGHT] = (process.env.RAW_SR_SHOT_SIZE || '1920x1080').split('x').map(Number)
 
 const FRAMES = fs
   .readdirSync(SHOT_DIR)
@@ -77,15 +88,18 @@ async function main() {
     console.log('[shot]', name, size.width + 'x' + size.height)
   }
 
-  if (HIDDEN) win.setContentSize(1920, 1080)
+  if (HIDDEN) win.setContentSize(WIDTH, HEIGHT)
   else win.setFullScreen(true)
   await sleep(1500)
   console.log('[win] content size', JSON.stringify(win.getContentSize()))
 
-  await waitFor(`document.body.innerText.includes('Engine ready')`, 'engine ready')
+  const text = (s) => `document.body.innerText.includes(${JSON.stringify(s)})`
+  await waitFor(`!!document.querySelector('.segmented')`, 'page')
+  await clickText(LANG.toUpperCase())
+  await waitFor(text(TEXT.ready), 'engine ready')
   await shot('00_empty')
 
-  await clickText('Add RAW Files…')
+  await clickText(TEXT.add)
   await waitFor(`document.querySelectorAll('[role="list"] [role="button"]').length >= ${FRAMES.length}`, 'frames listed')
   await sleep(2500)
 
@@ -103,7 +117,7 @@ async function main() {
   // Settings / ROI: switch to the real "Target" tool and draw a region with
   // real (synthetic-input) mouse events on the frame preview. This also keeps
   // the processing region small.
-  await clickText('Target')
+  await clickText(TEXT.target)
   await sleep(500)
   const [x0, y0, x1, y1] = (process.env.RAW_SR_SHOT_DRAG || '960,560,1320,800').split(',').map(Number)
   const mouse = (type, x, y, extra = {}) =>
@@ -120,19 +134,19 @@ async function main() {
   await js(`(() => { const p = [...document.querySelectorAll('*')].filter(e => e.scrollHeight > e.clientHeight + 50 && getComputedStyle(e).overflowY !== 'visible' && e.getBoundingClientRect().left < 100); p.forEach(e => e.scrollTop = 400); })()`)
   await shot('02_settings')
 
-  await clickText('Process')
-  await waitFor(`document.body.innerText.includes('Before (reference)')`, 'result', 2400000)
+  await clickText(TEXT.process)
+  await waitFor(text(TEXT.before), 'result', 2400000)
   await sleep(4000)
   // Say which solver produced the pictures: they are captioned as MAP.
-  console.log('[engine]', await js(`(document.body.innerText.match(/(MAP solver \\(|GPU \\(OpenCL\\)|CPU)[^\\n]*/gi) || []).join(' | ') + ' ' + [...document.querySelectorAll('.warning-banner')].map((e) => e.innerText).join(' | ')`))
+  console.log('[engine]', await js(`(document.body.innerText.match(/(MAP (?:solver|çözücü) \\(|GPU \\(OpenCL\\)|CPU)[^\\n]*/gi) || []).join(' | ') + ' ' + [...document.querySelectorAll('.warning-banner')].map((e) => e.innerText).join(' | ')`))
   // The result panel sits below the ROI view: scroll it to the top of the screen.
-  await js(`(() => { const h = [...document.querySelectorAll('h4')].find(e => e.textContent.includes('Before (reference)'));
+  await js(`(() => { const h = [...document.querySelectorAll('h4')].find(e => e.textContent.includes(${JSON.stringify(TEXT.before)}));
     let el = h; while (el && !el.classList.contains('result')) el = el.parentElement;
     (el || h).scrollIntoView({ block: 'start' }); })()`)
   await sleep(1500)
   await shot('03_result')
   // Metrics / export buttons live just above the comparison panes.
-  await js(`(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.includes('Export')); if (b) b.scrollIntoView({ block: 'center' }) })()`)
+  await js(`(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.includes(${JSON.stringify(TEXT.export)})); if (b) b.scrollIntoView({ block: 'center' }) })()`)
   await shot('04_export')
 }
 

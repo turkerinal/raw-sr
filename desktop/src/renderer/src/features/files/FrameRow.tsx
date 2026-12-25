@@ -10,6 +10,7 @@
 import type { KeyboardEvent, MouseEvent } from 'react'
 import type { FrameInfo } from '../../api/types'
 import { Button, IconButton } from '../../ui'
+import { t } from '../../i18n'
 
 export interface FrameRowProps {
   frame: FrameInfo
@@ -57,7 +58,7 @@ export function FrameRow({
     .filter(Boolean)
     .join(' ')
 
-  const statusText = result ? (result.used ? `kept · ZNCC ${result.zncc.toFixed(2)}` : 'dropped') : '—'
+  const statusText = result ? (result.used ? t('kept · ZNCC {v}', { v: result.zncc.toFixed(2) }) : t('dropped')) : '—'
   const statusClass = result ? (result.used ? 'is-kept' : 'is-dropped') : 'is-pending'
 
   return (
@@ -77,11 +78,11 @@ export function FrameRow({
             {frame.width}×{frame.height}
           </span>
           {frame.blurry && (
-            <span className="frame-row__blurry" title="Auto-flagged blurry (low sharpness)">
-              ⚠ blurry
+            <span className="frame-row__blurry" title={t('Auto-flagged blurry (low sharpness)')}>
+              {t('⚠ blurry')}
             </span>
           )}
-          {excluded && <span className="frame-row__skipped">skipped</span>}
+          {excluded && <span className="frame-row__skipped">{t('skipped')}</span>}
         </div>
 
         <div className={`frame-row__status ${statusClass}`}>{statusText}</div>
@@ -95,16 +96,16 @@ export function FrameRow({
             className="frame-row__btn"
             title={
               excluded
-                ? 'Override the flag and include this frame again'
-                : 'Override the flag and skip this frame'
+                ? t('Override the flag and include this frame again')
+                : t('Override the flag and skip this frame')
             }
             onClick={handleToggle}
           >
-            {excluded ? '↺ Include' : 'Skip'}
+            {excluded ? t('↺ Include') : t('Skip')}
           </Button>
         )}
 
-        <IconButton title={`Remove ${frame.name}`} onClick={handleRemove}>
+        <IconButton title={t('Remove {name}', { name: frame.name })} onClick={handleRemove}>
           ×
         </IconButton>
       </div>

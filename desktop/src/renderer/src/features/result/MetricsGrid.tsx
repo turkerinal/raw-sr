@@ -11,6 +11,7 @@
  * section, where they cannot be read as a resolution "proof".
  */
 import type { Report } from '../../api/types'
+import { t } from '../../i18n'
 
 export interface MetricsGridProps {
   report: Report
@@ -28,7 +29,7 @@ function signed(v: number | null | undefined, digits = 2): string {
 function Metric({ label, value, tone }: { label: string; value: string; tone?: 'pos' }) {
   return (
     <div className="metric">
-      <div className="metric__label">{label}</div>
+      <div className="metric__label">{t(label)}</div>
       <div className={`metric__value${tone === 'pos' ? ' metric__value--pos' : ''}`}>{value}</div>
     </div>
   )
@@ -50,7 +51,7 @@ export function MetricsGrid({ report }: MetricsGridProps) {
       <Metric label="Sharpness vs Single" value={`${num(m.sharpness_gain_vs_single)}×`} />
       <Metric label="Mean Shift" value={`${num(m.mean_shift_px)} px`} />
       <Metric label="Max Shift" value={`${num(m.max_shift_px)} px`} />
-      <Metric label="Registration" value={m.registration || '—'} />
+      <Metric label="Registration" value={t(m.registration || '—')} />
       <Metric label="Frames" value={`${report.used_frames}/${report.total_frames}`} />
       <Metric label="SR Ratio" value={`${num(report.ratio, 1)}×`} />
       <Metric label="HR Size" value={`${hrW}×${hrH}`} />

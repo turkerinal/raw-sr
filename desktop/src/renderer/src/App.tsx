@@ -9,11 +9,13 @@ import type {
   ResultPayload,
   ViewTransform
 } from './api/types'
-import { Badge, Button, ProgressBar, useToast } from './ui'
+import { Button, IconButton, ProgressBar, useToast } from './ui'
 import { FilePanel } from './features/files/FilePanel'
 import { ROIPanel } from './features/roi/ROIPanel'
 import { ProcessPanel } from './features/process/ProcessPanel'
 import { ResultPanel } from './features/result/ResultPanel'
+import { LANGS, rich, setLang, t, tMessage, useLang } from './i18n'
+import appIcon from './assets/icon.svg'
 
 const DEFAULT_VIEW: ViewTransform = { gamma: 2.2, brightness: 0, contrast: 1 }
 
@@ -67,6 +69,17 @@ interface Capabilities {
   pythonExecutable: string | null
   /** Whether pyopencl is importable in that interpreter. */
   pyopencl: boolean | null
+}
+
+/** Status-slot message, kept untranslated so it follows a language switch. */
+interface PhaseMessage {
+  text: string
+  /** Backend detail for the `{error}` placeholder. */
+  error?: string
+}
+
+function errorText(e: unknown): string {
+  return tMessage((e as Error).message)
 }
 
 export function App() {
@@ -123,7 +136,7 @@ export function App() {
   const [phase, setPhase] = useState<'idle' | 'complete' | 'error' | 'cancelled' | 'hidden'>(
     'idle'
   )
-  const [phaseMessage, setPhaseMessage] = useState('')
+  const [phaseMessage, setPhaseMessage] = useState<PhaseMessage>({ text: '' })
   const completeTimerRef = useRef<number | null>(null)
 
   const activeFrames = frames.filter((f) => !excluded.has(f.id))
@@ -158,7 +171,7 @@ export function App() {
   // ---- file selection ------------------------------------------------------
   const addFiles = useCallback(async () => {
     if (!window.desktop) {
-      toast('Native file dialog is only available in the desktop app.', 'error')
+      toast(t('Native file dialog is only available in the desktop app.'), 'error')
       return
     }
     const paths = await window.desktop.openRawFiles()
@@ -172,10 +185,10 @@ export function App() {
       })
       setRejected((prev) => [...prev, ...res.rejected])
       if (res.rejected.length) {
-        toast(`${res.rejected.length} file(s) rejected — not RAW or unreadable.`, 'error')
+        toast(t('{n} file(s) rejected — not RAW or unreadable.', { n: res.rejected.length }), 'error')
       }
     } catch (e) {
-      toast(`Failed to load files: ${(e as Error).message}`, 'error')
+      toast(t('Failed to load files: {error}', { error: errorText(e) }), 'error')
     } finally {
       setLoadingFiles(false)
     }
@@ -212,7 +225,7 @@ export function App() {
         })
         setAnalysis(res)
       } catch (e) {
-        toast(`Analysis failed: ${(e as Error).message}`, 'error')
+        toast(t('Analysis failed: {error}', { error: errorText(e) }), 'error')
       }
     }, 350)
     return () => window.clearTimeout(handle)
@@ -227,11 +240,11 @@ export function App() {
       completeTimerRef.current = null
     }
     setPhase('idle')
-    setPhaseMessage('')
+    setPhaseMessage({ text: '' })
     setBusy(true)
     setResult(null)
     setProgress(0)
-    setProgressMessage('Starting...')
+    setProgressMessage('Starting…')
     cancelRef.current = false
     try {
       const { job_id } = await api.process({
@@ -255,9 +268,9 @@ export function App() {
           const payload = await api.result(job_id)
           setResult(payload)
           setViewTransform(payload.view_transform)
-          setProgressMessage('Processing complete.')
+          setProgressMessage('Processing complete')
           setPhase('complete')
-          setPhaseMessage('Processing complete')
+          setPhaseMessage({ text: 'Processing complete' })
           completeTimerRef.current = window.setTimeout(() => {
             setPhase('hidden')
             completeTimerRef.current = null
@@ -271,23 +284,31 @@ export function App() {
           const detail = st.error ?? 'Processing failed'
           setProgressMessage(memory ? 'Not enough memory.' : 'Error.')
           setPhase('error')
-          setPhaseMessage(`${memory ? 'Not enough memory' : 'Processing failed'}: ${detail}`)
-          toast(`${memory ? 'Not enough memory' : 'Processing error'}: ${detail}`, 'error')
+          setPhaseMessage({
+            text: memory ? 'Not enough memory: {error}' : 'Processing failed: {error}',
+            error: detail
+          })
+          toast(
+            t(memory ? 'Not enough memory: {error}' : 'Processing error: {error}', {
+              error: tMessage(detail)
+            }),
+            'error'
+          )
           break
         }
         if (st.state === 'cancelled') {
           setProgressMessage('Cancelled.')
           setPhase('cancelled')
-          setPhaseMessage('Processing cancelled.')
+          setPhaseMessage({ text: 'Processing cancelled.' })
           break
         }
         await new Promise((r) => window.setTimeout(r, 400))
       }
     } catch (e) {
-      toast(`Processing error: ${(e as Error).message}`, 'error')
+      toast(t('Processing error: {error}', { error: errorText(e) }), 'error')
       setProgressMessage('Error.')
       setPhase('error')
-      setPhaseMessage(`Processing failed: ${(e as Error).message}`)
+      setPhaseMessage({ text: 'Processing failed: {error}', error: (e as Error).message })
     } finally {
       setBusy(false)
     }
@@ -320,7 +341,7 @@ export function App() {
             : prev
         )
       } catch (e) {
-        toast(`Render failed: ${(e as Error).message}`, 'error')
+        toast(t('Render failed: {error}', { error: errorText(e) }), 'error')
       }
     },
     [result, lastJobId, toast]
@@ -331,7 +352,7 @@ export function App() {
     async (kind: 'master' | 'baked') => {
       if (!result || !lastJobId) return
       if (!window.desktop) {
-        toast('Export is only available in the desktop app.', 'error')
+        toast(t('Export is only available in the desktop app.'), 'error')
         return
       }
       const suggested = kind === 'master' ? 'sr_master.tiff' : 'sr_baked.tiff'
@@ -344,44 +365,64 @@ export function App() {
           output_path: output,
           view_transform: kind === 'baked' ? viewTransform : undefined
         })
-        toast(`Saved ${kind} to ${output}`, 'ok')
+        toast(t('Saved to {path}', { path: output }), 'ok')
         await window.desktop.showItemInFolder(output)
       } catch (e) {
-        toast(`Export failed: ${(e as Error).message}`, 'error')
+        toast(t('Export failed: {error}', { error: errorText(e) }), 'error')
       }
     },
     [result, lastJobId, viewTransform, toast]
   )
 
   const health = useHealth()
+  const lang = useLang()
+  const healthText = t(
+    health === 'ok' ? 'Engine ready' : health === 'down' ? 'Engine offline' : 'Connecting…'
+  )
+  const phaseText = t(phaseMessage.text, { error: tMessage(phaseMessage.error ?? '') })
 
   return (
     <div className="app-shell">
       <header className="app-header">
         <div className="brand">
-          <div className="brand-mark">SR</div>
-          <div>
-            <h1>RAW Multi-Frame Super-Resolution</h1>
-            <small>Classical multi-frame SR — no AI</small>
+          <img className="brand-mark" src={appIcon} alt="" />
+          <div className="brand-text">
+            <h1>raw-sr</h1>
+            <small title={t('Classical multi-frame SR — no AI')}>
+              {t('RAW Multi-Frame Super-Resolution')}
+            </small>
           </div>
         </div>
         <div className="spacer" />
         <GpuModeControl mode={gpuMode} onChange={setGpuMode} capabilities={capabilities} />
         <GhostModeControl mode={ghostMode} onChange={setGhostMode} />
-        <Badge tone={health === 'ok' ? 'ok' : health === 'down' ? 'bad' : 'neutral'}>
-          {health === 'ok' ? 'Engine ready' : health === 'down' ? 'Engine offline' : 'Connecting…'}
-        </Badge>
+        <span className="app-header__sep" aria-hidden="true" />
+        <span className={`engine-status engine-status--${health}`} title={healthText}>
+          <span>{healthText}</span>
+        </span>
+        <Segmented
+          label={t('Language')}
+          options={LANGS.map((l) => ({ id: l, label: l.toUpperCase() }))}
+          active={lang}
+          onChange={setLang}
+        />
+        <IconButton title={t('About raw-sr')} onClick={() => void window.desktop?.showAbout()}>
+          ⓘ
+        </IconButton>
         <Button variant="primary" onClick={addFiles} disabled={loadingFiles}>
-          Add RAW Files…
+          {t('Add RAW Files…')}
         </Button>
+        <WindowControls />
       </header>
+
+      <MenuEntryPrompt />
 
       {busy || phase !== 'hidden' ? (
         <div className="warning-slot" style={{ margin: '8px 20px 0' }}>
           {busy ? (
             <ProgressBar
               value={progress}
-              label={progressMessage}
+              label={tMessage(progressMessage)}
               indeterminate={busy && progress === 0}
             />
           ) : phase === 'complete' ? (
@@ -394,7 +435,7 @@ export function App() {
               }}
             >
               <span aria-hidden="true">✓</span>
-              <span>{phaseMessage}</span>
+              <span>{phaseText}</span>
             </div>
           ) : phase === 'error' ? (
             <div
@@ -406,20 +447,22 @@ export function App() {
               }}
             >
               <span aria-hidden="true">⚠</span>
-              <span>{phaseMessage}</span>
+              <span>{phaseText}</span>
             </div>
           ) : phase === 'cancelled' ? (
             <div className="warning-banner" style={{ color: '#f4d58a' }}>
               <span aria-hidden="true">⚠</span>
-              <span>{phaseMessage}</span>
+              <span>{phaseText}</span>
             </div>
           ) : (
             <div className="warning-banner">
               <span>⚠</span>
               <span>
-                Designed for <strong>static scenes</strong> photographed with a moving camera. It does
-                not produce reliable results for moving subjects (vehicles, people, animals, water,
-                foliage in wind).
+                {rich(
+                  t(
+                    'Designed for **static scenes** photographed with a moving camera. It does not produce reliable results for moving subjects (vehicles, people, animals, water, foliage in wind).'
+                  )
+                )}
               </span>
             </div>
           )}
@@ -499,54 +542,34 @@ function GpuModeControl({
 }) {
   const hint = (() => {
     const parts: string[] = []
-    if (capabilities?.device) parts.push(`OpenCL device: ${capabilities.device}.`)
+    if (capabilities?.device) parts.push(t('OpenCL device: {device}.', { device: capabilities.device }))
     parts.push(
-      'Brand-agnostic GPU acceleration (OpenCL): the alignment warps and the fusion ' +
-        'deposition run on the GPU when they measure faster; Auto decides per run.'
+      t(
+        'Brand-agnostic GPU acceleration (OpenCL): the alignment warps and the fusion deposition run on the GPU when they measure faster; Auto decides per run.'
+      )
     )
     // When the engine is on the CPU, name the exact reason and the interpreter
     // that produced it — this is the "works for me, not for you" breadcrumb.
     if (capabilities?.engineDecision === 'cpu') {
-      parts.push(`Engine: CPU${capabilities.engineReason ? ` — ${capabilities.engineReason}` : ''}.`)
+      const why = capabilities.engineReason ? ` — ${tMessage(capabilities.engineReason)}` : ''
+      parts.push(`${t('Engine: CPU')}${why}.`)
       if (capabilities.pythonExecutable) parts.push(`Python: ${capabilities.pythonExecutable}.`)
     } else if (capabilities?.engineDecision === 'gpu' && capabilities.engineReason) {
-      parts.push(`Engine: GPU — ${capabilities.engineReason}.`)
+      parts.push(`${t('Engine: GPU')} — ${tMessage(capabilities.engineReason)}.`)
     }
     return parts.join(' ')
   })()
   return (
-    <div
-      className="row"
-      style={{ gap: 8 }}
-      title={hint}
-    >
-      <span className="tiny muted" style={{ whiteSpace: 'nowrap' }}>
-        GPU (OpenCL){capabilities ? (capabilities.opencl ? ' ✓' : ' —') : ''}
+    <div className="header-control" title={hint}>
+      <span className="header-control__label">
+        GPU{capabilities ? (capabilities.opencl ? ' ✓' : ' —') : ''}
       </span>
-      <div
-        role="group"
-        aria-label="GPU (OpenCL) mode"
-        style={{
-          display: 'inline-flex',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)',
-          background: 'var(--bg-elev)',
-          overflow: 'hidden'
-        }}
-      >
-        {GPU_MODES.map((m) => (
-          <Button
-            key={m}
-            size="sm"
-            variant={mode === m ? 'primary' : 'ghost'}
-            aria-pressed={mode === m}
-            onClick={() => onChange(m)}
-            style={{ border: 'none', borderRadius: 0, padding: '4px 10px' }}
-          >
-            {m === 'auto' ? 'Auto' : m === 'on' ? 'On' : 'Off'}
-          </Button>
-        ))}
-      </div>
+      <Segmented
+        label={t('GPU (OpenCL) mode')}
+        options={GPU_MODES.map((m) => ({ id: m, label: t(MODE_LABEL[m]) }))}
+        active={mode}
+        onChange={onChange}
+      />
     </div>
   )
 }
@@ -565,41 +588,168 @@ function GhostModeControl({
   mode: GhostMode
   onChange(mode: GhostMode): void
 }) {
-  const hint =
-    'Ghost suppression (robust fusion): across-frame Tukey weights down-weight ' +
-    'pixels that disagree with the burst, removing ghost trails from a moving ' +
-    'subject or parallax. Auto = only suppress when a moving subject is ' +
-    'detected; On = always robust weights; Off = plain fusion. Robust weights ' +
-    'can cost some fine detail on a still scene, so Auto stays honest.'
+  const hint = t(
+    'Ghost suppression (robust fusion): across-frame Tukey weights down-weight pixels that disagree with the burst, removing ghost trails from a moving subject or parallax. Auto = only suppress when a moving subject is detected; On = always robust weights; Off = plain fusion. Robust weights can cost some fine detail on a still scene, so Auto stays honest.'
+  )
   return (
-    <div className="row" style={{ gap: 8 }} title={hint}>
-      <span className="tiny muted" style={{ whiteSpace: 'nowrap' }}>
-        Ghost suppression
-      </span>
-      <div
-        role="group"
-        aria-label="Ghost suppression mode"
-        style={{
-          display: 'inline-flex',
-          border: '1px solid var(--border)',
-          borderRadius: 'var(--radius-sm)',
-          background: 'var(--bg-elev)',
-          overflow: 'hidden'
-        }}
+    <div className="header-control" title={hint}>
+      <span className="header-control__label">{t('Ghost suppression')}</span>
+      <Segmented
+        label={t('Ghost suppression mode')}
+        options={GHOST_MODES.map((m) => ({ id: m, label: t(MODE_LABEL[m]) }))}
+        active={mode}
+        onChange={onChange}
+      />
+    </div>
+  )
+}
+
+const MODE_LABEL = { auto: 'Auto', on: 'On', off: 'Off' } as const
+
+/** Compact one-of-N switch used in the header. */
+function Segmented<T extends string>({
+  label,
+  options,
+  active,
+  onChange
+}: {
+  label: string
+  options: Array<{ id: T; label: string }>
+  active: T
+  onChange(id: T): void
+}) {
+  return (
+    <div className="segmented" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          className={o.id === active ? 'is-active' : ''}
+          aria-pressed={o.id === active}
+          onClick={() => onChange(o.id)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Minimize / maximize / close, drawn here because the window has no system frame. */
+function WindowControls() {
+  const desktop = window.desktop
+  const [maximized, setMaximized] = useState(false)
+
+  useEffect(() => {
+    if (!desktop?.customFrame) return
+    void desktop.isMaximized().then(setMaximized)
+    return desktop.onMaximizedChange(setMaximized)
+  }, [desktop])
+
+  useEffect(() => {
+    if (!desktop?.customFrame) return
+    document.body.classList.toggle('has-window-edge', !maximized)
+  }, [desktop, maximized])
+
+  if (!desktop?.customFrame) return null
+  const maximizeLabel = t(maximized ? 'Restore' : 'Maximize')
+  return (
+    <div className="window-controls">
+      <button
+        type="button"
+        title={t('Minimize')}
+        aria-label={t('Minimize')}
+        onClick={() => void desktop.windowAction('minimize')}
       >
-        {GHOST_MODES.map((m) => (
-          <Button
-            key={m}
-            size="sm"
-            variant={mode === m ? 'primary' : 'ghost'}
-            aria-pressed={mode === m}
-            onClick={() => onChange(m)}
-            style={{ border: 'none', borderRadius: 0, padding: '4px 10px' }}
-          >
-            {m === 'auto' ? 'Auto' : m === 'on' ? 'On' : 'Off'}
-          </Button>
-        ))}
-      </div>
+        <svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M2 6.5h8" />
+        </svg>
+      </button>
+      <button
+        type="button"
+        title={maximizeLabel}
+        aria-label={maximizeLabel}
+        onClick={() => void desktop.windowAction('toggle-maximize')}
+      >
+        <svg viewBox="0 0 12 12" aria-hidden="true">
+          {maximized ? (
+            <path d="M4 4V2.5h5.5V8H8M2.5 4H8v5.5H2.5z" />
+          ) : (
+            <path d="M2.5 2.5h7v7h-7z" />
+          )}
+        </svg>
+      </button>
+      <button
+        type="button"
+        className="window-controls__close"
+        title={t('Close')}
+        aria-label={t('Close')}
+        onClick={() => void desktop.windowAction('close')}
+      >
+        <svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
+        </svg>
+      </button>
+    </div>
+  )
+}
+
+const MENU_PROMPT_STORAGE_KEY = 'rawsr.menuPromptDismissed'
+
+/**
+ * An AppImage is a single file the desktop knows nothing about, so it has no
+ * menu entry and no icon until something installs them. Offer that once.
+ */
+function MenuEntryPrompt() {
+  const { toast } = useToast()
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    let alive = true
+    let dismissed = false
+    try {
+      dismissed = window.localStorage.getItem(MENU_PROMPT_STORAGE_KEY) === '1'
+    } catch {
+      /* storage unavailable */
+    }
+    if (!dismissed) {
+      void window.desktop?.menuEntryMissing().then((missing) => {
+        if (alive) setVisible(missing)
+      })
+    }
+    return () => {
+      alive = false
+    }
+  }, [])
+
+  if (!visible) return null
+
+  const dismiss = () => {
+    setVisible(false)
+    try {
+      window.localStorage.setItem(MENU_PROMPT_STORAGE_KEY, '1')
+    } catch {
+      /* storage unavailable */
+    }
+  }
+  const install = async () => {
+    try {
+      await window.desktop?.installMenuEntry()
+      setVisible(false)
+      toast(t('raw-sr was added to the application menu.'), 'ok')
+    } catch (e) {
+      toast(t('Could not add the menu entry: {error}', { error: (e as Error).message }), 'error')
+    }
+  }
+  return (
+    <div className="menu-prompt">
+      <span>{t('Add raw-sr to your application menu, with its icon?')}</span>
+      <Button size="sm" variant="primary" onClick={() => void install()}>
+        {t('Add to menu')}
+      </Button>
+      <Button size="sm" variant="ghost" onClick={dismiss}>
+        {t('Not now')}
+      </Button>
     </div>
   )
 }

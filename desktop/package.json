@@ -1,12 +1,13 @@
 {
   "name": "raw-sr-desktop",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Modern Electron + React + TypeScript desktop UI for raw_sr RAW multi-frame super-resolution",
   "author": "turkerinal",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "main": "out/main/index.js",
+  "desktopName": "raw-sr.desktop",
   "scripts": {
     "dev": "electron-vite dev",
     "build": "npm run typecheck && electron-vite build",

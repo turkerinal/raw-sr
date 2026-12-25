@@ -58,18 +58,83 @@ a { color: var(--accent); }
 /* ---------- layout ---------- */
 .app-shell { display: flex; flex-direction: column; height: 100%; }
 .app-header {
-  display: flex; align-items: center; gap: var(--gap);
-  padding: 14px 20px; border-bottom: 1px solid var(--border);
-  background: linear-gradient(180deg, var(--bg-elev), var(--bg));
+  display: flex; align-items: center; gap: 14px;
+  padding: 10px 20px; border-bottom: 1px solid var(--border);
+  background: var(--bg-elev);
+  /* The header is the title bar: empty areas move the window. */
+  -webkit-app-region: drag; user-select: none;
 }
-.app-header .brand { display: flex; align-items: center; gap: 10px; }
-.app-header .brand-mark {
-  width: 30px; height: 30px; border-radius: 8px;
-  background: linear-gradient(135deg, var(--accent), #8b5cf6);
-  display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #fff;
+.app-header button, .header-control, .engine-status { -webkit-app-region: no-drag; }
+.app-header .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.app-header .brand-mark { width: 34px; height: 34px; flex: none; }
+.app-header .brand-text { min-width: 0; }
+.app-header .brand h1 { font-size: 15px; line-height: 1.25; white-space: nowrap; }
+.app-header .brand small {
+  display: block; color: var(--muted); font-size: 11px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.app-header .brand small { display: block; color: var(--muted); font-size: 11px; }
 .app-header .spacer { flex: 1; }
+.app-header .btn--primary { padding: 6px 14px; font-size: 13px; }
+.app-header__sep { width: 1px; height: 22px; background: var(--border); flex: none; }
+
+.header-control { display: flex; align-items: center; gap: 8px; flex: none; }
+.header-control__label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+.segmented {
+  display: inline-flex; flex: none; padding: 2px; gap: 2px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.segmented button {
+  appearance: none; border: none; background: transparent; color: var(--muted);
+  font: inherit; font-size: 12px; font-weight: 550; line-height: 1.4;
+  padding: 3px 9px; border-radius: 5px; cursor: pointer; white-space: nowrap;
+}
+.segmented button:hover { color: var(--text); }
+.segmented button.is-active { background: var(--border-strong); color: var(--text); }
+.segmented button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.engine-status {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  font-size: 12px; color: var(--muted); white-space: nowrap;
+}
+.engine-status::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
+.engine-status--ok::before { background: var(--ok); }
+.engine-status--down { color: var(--bad); }
+.engine-status--down::before { background: var(--bad); }
+
+.window-controls { display: flex; gap: 2px; flex: none; margin: 0 -10px 0 0; }
+.window-controls button {
+  appearance: none; border: none; background: transparent; color: var(--muted);
+  width: 34px; height: 32px; border-radius: var(--radius-sm); display: grid; place-items: center;
+}
+.window-controls svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.2; }
+.window-controls button:hover { background: var(--border); color: var(--text); }
+.window-controls button.window-controls__close:hover { background: var(--bad); color: #fff; }
+.window-controls button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Without a system frame a dark window would melt into a dark desktop. */
+.has-window-edge::after {
+  content: ''; position: fixed; inset: 0; z-index: 100; pointer-events: none;
+  border: 1px solid var(--border-strong);
+}
+
+@media (max-width: 1240px) {
+  .engine-status > span { display: none; }
+  .app-header { gap: 10px; padding: 10px 14px; }
+  .app-header .brand small { display: none; }
+  .segmented button { padding: 3px 7px; }
+}
+
+/* Narrow window: the frame list has its own add button; keep room to grab the bar. */
+@media (max-width: 1100px) {
+  .app-header > .btn--primary { display: none; }
+}
+
+.menu-prompt {
+  display: flex; align-items: center; gap: 10px; margin: 8px 20px 0; padding: 8px 14px;
+  background: var(--panel); border: 1px solid var(--border-strong); border-radius: var(--radius);
+  font-size: 13px;
+}
+.menu-prompt > span { flex: 1; }
 
 .app-body { flex: 1; display: grid; grid-template-columns: 360px 1fr; min-height: 0; }
 .app-body .col { min-height: 0; overflow-y: auto; padding: var(--gap-lg); }
@@ -95,7 +160,7 @@ a { color: var(--accent); }
   appearance: none; border: 1px solid var(--border-strong); background: var(--panel-2);
   color: var(--text); border-radius: var(--radius-sm); padding: 8px 14px;
   font: inherit; font-weight: 550; cursor: pointer; display: inline-flex;
-  align-items: center; gap: 8px; transition: background .12s, border-color .12s, opacity .12s;
+  align-items: center; justify-content: center; gap: 8px; transition: background .12s, border-color .12s, opacity .12s;
   white-space: nowrap;
 }
 .btn:hover { background: #232c38; border-color: var(--border-strong); }

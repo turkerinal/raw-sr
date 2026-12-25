@@ -9,10 +9,11 @@ productName: raw_sr
 
 directories:
   output: release
-  buildResources: build
+  buildResources: resources
 
 files:
   - out/**/*
+  - resources/icon.png
   - package.json
 
 extraResources:
@@ -44,7 +45,11 @@ linux:
   target:
     - AppImage
   artifactName: raw-sr-${version}-${arch}.AppImage
+  icon: resources/icon.png
   category: Graphics
+  desktop:
+    Name: raw-sr
+    StartupWMClass: raw-sr-desktop
   synopsis: RAW multi-frame super-resolution
   description: >-
     Classical RAW multi-frame super-resolution. The Electron UI drives a local

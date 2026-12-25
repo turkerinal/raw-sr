@@ -8,6 +8,7 @@ import type { Rect } from '../../api/types'
 import { Button, NumberField } from '../../ui'
 import { ROI_HANDLES, round, toPercent, withRectField } from './geometry'
 import type { RoiRectId } from './useDragRect'
+import { t } from '../../i18n'
 
 const LABEL: Record<RoiRectId, string> = {
   target: 'Target ROI',
@@ -38,7 +39,7 @@ export function RoiBox({ rect, kind, sensorWidth, sensorHeight, active = false }
         <span key={handle} className={`roi-handle roi-handle--${handle}`} aria-hidden="true" />
       ))}
       <span className="roi-box__label">
-        {LABEL[kind]} · {round(w)}×{round(h)}
+        {t(LABEL[kind])} · {round(w)}×{round(h)}
       </span>
     </div>
   )
@@ -60,10 +61,10 @@ export function RoiReadout({ kind, rect, sensorWidth, sensorHeight, onChange, on
     <div className={`roi-readout roi-readout--${kind}`}>
       <div className="roi-readout__head">
         <span className={`roi-swatch roi-swatch--${kind}`} />
-        <span className="roi-readout__title">{LABEL[kind]}</span>
+        <span className="roi-readout__title">{t(LABEL[kind])}</span>
         <span className="grow" />
-        <Button size="sm" variant="ghost" onClick={onClear} disabled={!rect} title={`Clear ${LABEL[kind]}`}>
-          Clear
+        <Button size="sm" variant="ghost" onClick={onClear} disabled={!rect} title={t('Clear {name}', { name: t(LABEL[kind]) })}>
+          {t('Clear')}
         </Button>
       </div>
       {rect ? (
@@ -80,7 +81,7 @@ export function RoiReadout({ kind, rect, sensorWidth, sensorHeight, onChange, on
           ))}
         </div>
       ) : (
-        <div className="roi-readout__empty faint">Unspecified — the full frame is used.</div>
+        <div className="roi-readout__empty faint">{t('Unspecified — the full frame is used.')}</div>
       )}
     </div>
   )

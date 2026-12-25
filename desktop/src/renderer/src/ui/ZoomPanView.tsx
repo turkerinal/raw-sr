@@ -20,6 +20,7 @@ import {
   type PointerEvent as ReactPointerEvent
 } from 'react'
 import './ZoomPanView.css'
+import { t } from '../i18n'
 
 export interface ZoomPanViewProps {
   /** data URL or URL of the image to display */
@@ -160,19 +161,19 @@ export function ZoomPanView({
   return (
     <div className="zp">
       {controls && (
-        <div className="zp__toolbar" role="toolbar" aria-label="Zoom and pan controls">
-          <button type="button" className="zp__btn" title="Fit to view" onClick={reset}>
-            Fit
+        <div className="zp__toolbar" role="toolbar" aria-label={t('Zoom and pan controls')}>
+          <button type="button" className="zp__btn" title={t('Fit to view')} onClick={reset}>
+            {t('Fit')}
           </button>
-          <button type="button" className="zp__btn" title="Actual pixels (1:1)" onClick={actualPixels}>
+          <button type="button" className="zp__btn" title={t('Actual pixels (1:1)')} onClick={actualPixels}>
             1:1
           </button>
           <span className="zp__sep" aria-hidden="true" />
           <button
             type="button"
             className="zp__btn"
-            title="Zoom out"
-            aria-label="Zoom out"
+            title={t('Zoom out')}
+            aria-label={t('Zoom out')}
             disabled={zoom <= minZoom}
             onClick={() => zoomBy(1 / STEP)}
           >
@@ -181,8 +182,8 @@ export function ZoomPanView({
           <button
             type="button"
             className="zp__btn"
-            title="Zoom in"
-            aria-label="Zoom in"
+            title={t('Zoom in')}
+            aria-label={t('Zoom in')}
             disabled={zoom >= maxZoom}
             onClick={() => zoomBy(STEP)}
           >
@@ -191,8 +192,8 @@ export function ZoomPanView({
           <button
             type="button"
             className="zp__btn"
-            title="Reset view"
-            aria-label="Reset view"
+            title={t('Reset view')}
+            aria-label={t('Reset view')}
             onClick={reset}
           >
             ⟲
@@ -228,7 +229,7 @@ export function ZoomPanView({
             }}
           />
         ) : (
-          <span className="zp__placeholder">No image</span>
+          <span className="zp__placeholder">{t('No image')}</span>
         )}
       </div>
     </div>

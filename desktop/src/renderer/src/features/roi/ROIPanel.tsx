@@ -47,6 +47,7 @@ import {
   type RoiHandle
 } from './geometry'
 import './roi.css'
+import { t } from '../../i18n'
 
 export interface ROIPanelProps {
   preview: string | null
@@ -88,6 +89,12 @@ const HANDLE_CURSOR: Record<RoiHandle, string> = {
   s: 'ns-resize',
   sw: 'nesw-resize',
   w: 'ew-resize'
+}
+
+/** Untranslated note, so it follows a language switch. */
+interface CropNote {
+  text: string
+  vars: Record<string, string | number>
 }
 
 interface Point {
@@ -145,7 +152,8 @@ export function ROIPanel({
   })
 
   const hasSensor = width > 0 && height > 0
-  const badgeTone = usableFrames === 0 ? 'bad' : usableFrames < totalFrames ? 'warn' : 'ok'
+  const badgeTone =
+    totalFrames === 0 ? 'neutral' : usableFrames === 0 ? 'bad' : usableFrames < totalFrames ? 'warn' : 'ok'
 
   /* ---------------- mode / zoom / pan state ---------------- */
   /** Drawing is OFF by default: the user must pick Target explicitly. */
@@ -157,7 +165,7 @@ export function ROIPanel({
   const [panning, setPanning] = useState(false)
   const [spaceHeld, setSpaceHeld] = useState(false)
   const [hoverCursor, setHoverCursor] = useState('crosshair')
-  const [cropNote, setCropNote] = useState<string | null>(null)
+  const [cropNote, setCropNote] = useState<CropNote | null>(null)
 
   const zoomRef = useRef(zoom)
   const offsetRef = useRef(offset)
@@ -437,69 +445,79 @@ export function ROIPanel({
     chooseMode('target')
     const crop = bestCoverageRect(width, height, motion)
     if (!crop) {
-      setCropNote(`No usable motion data — using the full ${round(width)}×${round(height)} frame.`)
+      setCropNote({
+        text: 'No usable motion data — using the full {size} frame.',
+        vars: { size: `${round(width)}×${round(height)}` }
+      })
       return
     }
     const margin = motionMargin(motion)
-    setCropNote(
-      `Best crop ${round(crop[0])},${round(crop[1])} · ${round(crop[2])}×${round(crop[3])} px` +
-        ` (max shift ±${round(Math.abs(motion?.max_shift ?? 0))}px, +${margin}px search margin).`
-    )
+    setCropNote({
+      text: 'Best crop {pos} · {size} px (max shift ±{shift}px, +{margin}px search margin).',
+      vars: {
+        pos: `${round(crop[0])},${round(crop[1])}`,
+        size: `${round(crop[2])}×${round(crop[3])}`,
+        shift: round(Math.abs(motion?.max_shift ?? 0)),
+        margin
+      }
+    })
   }
 
   const stageCursor = panning ? 'grabbing' : spaceHeld ? 'grab' : hoverCursor
 
   return (
     <Card
-      title="Region of Interest"
-      hint="target + search area"
+      title={t('Region of Interest')}
+      hint={t('target + search area')}
       actions={
         <div className="row" style={{ gap: 8 }}>
           <Badge tone={badgeTone}>
-            {usableFrames}/{totalFrames} frames usable
+            {t('{used}/{total} frames usable', { used: usableFrames, total: totalFrames })}
           </Badge>
           <Button
             size="sm"
             variant="ghost"
             onClick={resetToBest}
             disabled={!hasSensor}
-            title="Largest fully-covered crop from inter-frame motion; falls back to the full frame"
+            title={t(
+              'Largest fully-covered crop from inter-frame motion; falls back to the full frame'
+            )}
           >
-            Reset to full frame
+            {t('Reset to full frame')}
           </Button>
         </div>
       }
     >
       {!preview ? (
-        <EmptyState icon="🔍" title="No preview" hint="Add RAW frames to select a region." />
+        <EmptyState icon="🔍" title={t('No preview')} hint={t('Add RAW frames to select a region.')} />
       ) : !hasSensor ? (
-        <EmptyState icon="🔍" title="No frame dimensions" hint="The selected frame reports no size." />
+        <EmptyState icon="🔍" title={t('No frame dimensions')} hint={t('The selected frame reports no size.')} />
       ) : (
         <div className="stack">
           <div className="roi-toolbar">
             <div className="roi-toolbar__group">
               <Tabs
-                tabs={MODE_TABS}
+                tabs={MODE_TABS.map((m) => ({ ...m, label: t(m.label) }))}
                 active={mode}
                 onChange={(id) => chooseMode(id as PanelMode)}
               />
-              <span className="tiny faint">{MODE_HINT[mode]}</span>
+              <span className="tiny faint">{t(MODE_HINT[mode])}</span>
             </div>
             <div className="roi-toolbar__group">
-              <Button size="sm" variant="ghost" onClick={() => zoomByStep(1 / ZOOM_STEP)} disabled={zoom <= MIN_ZOOM} title="Zoom out" aria-label="Zoom out">
+              <Button size="sm" variant="ghost" onClick={() => zoomByStep(1 / ZOOM_STEP)} disabled={zoom <= MIN_ZOOM} title={t('Zoom out')} aria-label={t('Zoom out')}>
                 −
               </Button>
               <span className="roi-zoom__value mono tiny">{zoom.toFixed(2)}×</span>
-              <Button size="sm" variant="ghost" onClick={() => zoomByStep(ZOOM_STEP)} disabled={zoom >= MAX_ZOOM} title="Zoom in" aria-label="Zoom in">
+              <Button size="sm" variant="ghost" onClick={() => zoomByStep(ZOOM_STEP)} disabled={zoom >= MAX_ZOOM} title={t('Zoom in')} aria-label={t('Zoom in')}>
                 +
               </Button>
-              <Button size="sm" variant="ghost" onClick={resetView} disabled={zoom === MIN_ZOOM && offset.x === 0 && offset.y === 0} title="Fit to view">
-                Fit
+              <Button size="sm" variant="ghost" onClick={resetView} disabled={zoom === MIN_ZOOM && offset.x === 0 && offset.y === 0} title={t('Fit to view')}>
+                {t('Fit')}
               </Button>
             </div>
           </div>
 
-          {cropNote && <div className="roi-cropnote tiny faint">{cropNote}</div>}
+          {cropNote && <div className="roi-cropnote tiny faint">{t(cropNote.text, cropNote.vars)}</div>}
 
           <div
             ref={stageRef}
@@ -521,7 +539,7 @@ export function ROIPanel({
                 } as CSSProperties
               }
             >
-              <img src={preview} alt="reference frame preview" draggable={false} />
+              <img src={preview} alt={t('reference frame preview')} draggable={false} />
               <div className="roi-overlay">
                 {editor.liveSearch && (
                   <RoiBox
