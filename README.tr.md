@@ -2,7 +2,7 @@
 <p align="center"><b>Tahminden değil, gerçek ölçümden çoklu kare RAW süper çözünürlük.</b><br>
 Elde çekilmiş RAW serileri için klasik sinyal işleme: alt-piksel hizalama, ileri-model MAP çözücü ve dürüst, piksel hizalı değerlendirme.</p>
 <p align="center">
-<a href="LICENSE"><img alt="Lisans: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
+<a href="LICENSE"><img alt="Lisans: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
 <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-blue">
 <img alt="Yapay sinir ağı yok" src="https://img.shields.io/badge/neural%20networks-none-success">
 <img alt="Yerelde çalışır" src="https://img.shields.io/badge/runs-locally-informational">
@@ -247,7 +247,8 @@ Kapsamlı test paketi (`tests/` + `desktop/backend/tests/`) gerçek seri olmadı
 
 ## Lisans ve veri notları
 
-- **Kod:** GNU Genel Kamu Lisansı v3.0 ([`LICENSE`](LICENSE)). Kullanabilir, değiştirebilir ve yeniden dağıtabilirsiniz; dağıtılan türev çalışmalar kaynak koduyla birlikte GPL-3.0 altında kalmalıdır.
+- **Kod:** Apache Lisansı 2.0 ([`LICENSE`](LICENSE)), Copyright 2026 turkerinal. Kapalı ya da ticari ürünler dahil kullanabilir, değiştirebilir ve yeniden dağıtabilirsiniz. Bunu ya da buna dayanan bir çalışmayı dağıtırsanız lisansı, telif satırlarını ve bu projenin adını ve adresini taşıyan [`NOTICE`](NOTICE) içeriğini koruyun, değiştirdiğiniz dosyaları belirtin.
+- **Bir hizmette ya da makalede mi kullanıyorsunuz?** Lisans zorunlu tutmaz, ama https://github.com/turkerinal/raw-sr adresine bağlantı vermeniz memnun eder.
 - HDR+ görselleri ve ekran görüntüleri: HDR+ Burst Photography Dataset (Hasinoff vd., 2016), **CC-BY-SA**; aynı lisansla paylaşılır.
 - Samsung 14 serisi (Bhat vd. 2021, **CC BY-NC-SA 4.0**, ticari olmayan kullanım): yalnız ölçümlerde kullanıldı; hiçbir görseli bu depoda yoktur.
 - Pixel 4a serisi yalnız dahili ölçümler içindir; hiçbir görseli yayımlanmaz.

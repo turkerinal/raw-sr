@@ -1,5 +1,5 @@
 """
-ROI selector widget (v0.2.0).
+ROI selector widget.
 
 Provides interactive Target ROI and Search Area selection with
 visual overlay on the reference frame. Supports reset to full-frame

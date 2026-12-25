@@ -1,4 +1,4 @@
-"""SR Ratio Analyzer — requested vs. measurement-supported achievable SR (v0.2.0)."""
+"""SR Ratio Analyzer — requested vs. measurement-supported achievable SR."""
 import numpy as np
 from typing import List, Tuple, Dict, Any
 

@@ -1,4 +1,4 @@
-"""View Transform — non-destructive linear → display transform (v0.2.0).
+"""View Transform — non-destructive linear → display transform.
 
 Applies gamma correction, brightness, and contrast adjustments to the
 linear master image for on-screen display and baked export.

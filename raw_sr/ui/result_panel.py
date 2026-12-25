@@ -1,5 +1,5 @@
 """
-Result panel widget (v0.2.0).
+Result panel widget.
 
 Displays the fused output image, drizzle deposit-weight map, and confidence layers.
 Provides controls for view transform adjustments (gamma, brightness,

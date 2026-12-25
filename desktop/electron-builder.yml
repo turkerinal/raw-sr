@@ -25,6 +25,11 @@ extraResources:
   # or repo Python.
   - from: bundle/python
     to: python
+  # Licence and attribution travel with the package.
+  - from: ../LICENSE
+    to: LICENSE
+  - from: ../NOTICE
+    to: NOTICE
   # Python dependency manifest (used by run.sh / packagers).
   - from: ../requirements.txt
     to: requirements.txt

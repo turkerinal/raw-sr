@@ -1,8 +1,8 @@
 """
-Export module (v0.1.0 + v0.2.0).
+Export module.
 
-v0.1.0: 16-bit linear TIFF master export.
-v0.2.0: Baked (view-transformed, display-ready) 16-bit TIFF export.
+Master: 16-bit linear TIFF master export.
+Baked: baked (view-transformed, display-ready) 16-bit TIFF export.
 """
 
 import numpy as np
@@ -30,7 +30,7 @@ class Exporter:
         Raises:
             ValueError: If the file extension is not TIFF.
         """
-        # Validate output format — TIFF only for v0.1.0
+        # Validate output format — TIFF only
         lower = output_path.lower()
         if not (lower.endswith('.tiff') or lower.endswith('.tif')):
             raise ValueError(

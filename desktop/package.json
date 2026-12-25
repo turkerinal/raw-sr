@@ -1,9 +1,9 @@
 {
   "name": "raw-sr-desktop",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Modern Electron + React + TypeScript desktop UI for raw_sr RAW multi-frame super-resolution",
-  "author": "raw_sr",
-  "license": "GPL-3.0-only",
+  "author": "turkerinal",
+  "license": "Apache-2.0",
   "private": true,
   "type": "module",
   "main": "out/main/index.js",

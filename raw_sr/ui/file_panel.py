@@ -1,5 +1,5 @@
 """
-File selection panel (v0.2.0).
+File selection panel.
 
 Provides a reusable widget for selecting RAW files and displaying
 the file count, with SR ratio input and process/export controls.

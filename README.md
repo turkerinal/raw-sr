@@ -2,7 +2,7 @@
 <p align="center"><b>Multi-frame RAW super-resolution from real measurements — not from guesses.</b><br>
 Classical signal processing for handheld RAW bursts: sub-pixel registration, a forward-model MAP solver and honest, pixel-aligned evaluation.</p>
 <p align="center">
-<a href="LICENSE"><img alt="License: GPL-3.0" src="https://img.shields.io/badge/license-GPL--3.0-blue"></a>
+<a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
 <img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-blue">
 <img alt="No neural networks" src="https://img.shields.io/badge/neural%20networks-none-success">
 <img alt="Runs locally" src="https://img.shields.io/badge/runs-locally-informational">
@@ -245,7 +245,8 @@ Real-burst tests skip cleanly when no burst is present; point `RAW_SR_TEST_DATA=
 
 ## Licence and data notes
 
-- **Code:** GNU General Public License v3.0 ([`LICENSE`](LICENSE)). You may use, modify and redistribute it; distributed derivatives must stay under GPL-3.0 with source available.
+- **Code:** Apache License 2.0 ([`LICENSE`](LICENSE)), Copyright 2026 turkerinal. You may use, modify and redistribute it, also in closed or commercial products. If you distribute it or something built on it, keep the licence, the copyright notices and the contents of [`NOTICE`](NOTICE), which names this project and its address, and mark the files you changed.
+- **Using it in a service or a paper?** The licence does not require it, but a link to https://github.com/turkerinal/raw-sr is appreciated.
 - HDR+ images and the screenshots: HDR+ Burst Photography Dataset (Hasinoff et al., 2016), **CC-BY-SA**; shared under the same licence.
 - Samsung 14 burst (Bhat et al. 2021, **CC BY-NC-SA 4.0**, non-commercial): used for measurements only; none of its images is included in this repository.
 - The Pixel 4a burst is used for internal measurements only; none of its images is ever shown.

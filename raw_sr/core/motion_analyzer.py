@@ -1,4 +1,4 @@
-"""Motion analyzer — inter-frame shift estimation + sufficiency feedback (v0.2.0)."""
+"""Motion analyzer — inter-frame shift estimation + sufficiency feedback."""
 import numpy as np
 import cv2
 from typing import List, Tuple, Dict, Any
@@ -34,7 +34,7 @@ class MotionAnalyzer:
         if homographies is None:
             # The live registration path is phase correlation + ECC in
             # ``superres``; the old ORB+RANSAC RegistrationEngine belonged to
-            # the removed v0.1 pipeline. Estimate translations the same way the
+            # the removed first pipeline. Estimate translations the same way the
             # desktop analysis does, so this fallback matches the product.
             from raw_sr.core.superres import estimate_translation, translation_matrix
             ref_green = np.asarray(frames[0])

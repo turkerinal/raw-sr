@@ -20,7 +20,7 @@ A desktop application that takes a burst of RAW photographs of a **static scene*
 - Mesh warp / dense optical flow / occlusion-aware parallax correction — not in V1 or V2. Parallax is *avoided/rejected*, never *solved*, in this version of the project.
 - Wide-area mosaic/tile scanning — this is V2 scope, not part of the version being built first.
 
-## 3. Full Pipeline (V1, target state after phases 0.1.0 → 0.4.0)
+## 3. Full Pipeline (V1)
 
 ```
 1. RAW loading (multiple frames) + calibration
@@ -315,18 +315,3 @@ architecture open to it)
   (parallax), the system does not crash — it either produces a
   low-confidence result with clear visual indication, or warns the
   user clearly
-
-## 12. Development Process Notes (for the coding agent)
-
-- This specification is final and already approved by the project
-  owner. Do not re-run open-ended brainstorming on the overall
-  architecture — go straight to planning implementation for the
-  requested version.
-- Work one version (0.1.0, then 0.2.0, etc.) at a time. Do not start
-  implementing a later version's features early unless explicitly
-  asked.
-- After finishing a version, wait for explicit confirmation from the
-  project owner (manual visual/metric validation on real RAW data)
-  before proceeding to the next version.
-- Record significant architectural decisions and any deviations from
-  this spec in the session log as they happen.

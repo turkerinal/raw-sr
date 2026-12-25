@@ -1,9 +1,9 @@
 """
-Genuine multi-frame super-resolution core (v0.3.0 -> 1.3.0).
+Genuine multi-frame super-resolution core.
 
 Classical computer vision / signal processing only — no AI, no neural nets.
 
-The previous v0.2.0 "pipeline" produced a HALF-RESOLUTION image (its demosaic
+An earlier "pipeline" produced a HALF-RESOLUTION image (its demosaic
 emitted one sample per 2x2 Bayer block) and then did same-resolution
 shift-and-add, so it could not upscale. This module recovers *real* spatial
 information from the subpixel offsets between frames of a handheld burst and

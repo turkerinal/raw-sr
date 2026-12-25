@@ -1,5 +1,5 @@
 """
-File dialog for RAW-only selection (v0.1.0).
+File dialog for RAW-only selection.
 
 Filters file dialogs to only accept RAW formats.
 """
