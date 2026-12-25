@@ -153,9 +153,11 @@ class TestAutoGate:
         sr = SuperResolution(registration_workers=1)
         assert sr._registration_workers(9, (4096, 4096)) == 1
 
-    def test_forced_n_capped_by_tasks(self):
+    @pytest.mark.parametrize("cpus, expected", [(16, 5), (4, 3)])
+    def test_forced_n_capped_by_tasks_and_cpus(self, monkeypatch, cpus, expected):
+        monkeypatch.setattr(core.os, "cpu_count", lambda: cpus)
         sr = SuperResolution(registration_workers=64)
-        assert sr._registration_workers(5, (2048, 2048)) == 5
+        assert sr._registration_workers(5, (2048, 2048)) == expected
 
     def test_invalid_raises(self):
         with pytest.raises(ValueError):
