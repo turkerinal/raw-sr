@@ -1,6 +1,4 @@
 """RAW session helpers: validation, previews, thumbnails, blur flags, analysis.
-
-Owned by AGENT-A. Baseline implementation by the orchestrator.
 """
 from __future__ import annotations
 

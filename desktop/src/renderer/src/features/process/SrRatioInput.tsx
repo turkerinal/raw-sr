@@ -4,8 +4,6 @@
  * The user can type ANY value (e.g. 1.7, 3.3) — the field is not restricted to
  * slider steps — while a slider stays in sync for coarse adjustment. Values are
  * clamped to a sane minimum of 1×. SPEC §10.
- *
- * Owned by AGENT-F.
  */
 import { useEffect, useState } from 'react'
 import { Slider } from '../../ui'

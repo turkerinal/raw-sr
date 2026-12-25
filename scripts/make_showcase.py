@@ -277,7 +277,7 @@ def main() -> int:
         ecc_scale=0.25,
         max_hr_pixels=20_000_000,
     )
-    res = sr.run(frames)  # fusion='auto': MAP at 2x with a CUDA GPU
+    res = sr.run(frames)  # auto: MAP at 2x, 3x, 4x with a CUDA GPU
     ref_i = int(res.reference_index)
     is_map = res.metrics.get("fusion") == "map"
     old = None
@@ -383,7 +383,7 @@ def main() -> int:
         f"| ref #{ref_i} | shift {offset_norm:.2f} HR px | exp {expo:.2f}x"
     )
     labels = (["1. Single frame (bicubic)", "2. Single + enhance",
-               "3. Old default + enhance", "4. New default (MAP)"] if is_map else
+               "3. Drizzle + enhance", "4. raw-sr default (MAP)"] if is_map else
               ["1. Single frame (bicubic)", "2. Single + same enhance",
                "3. raw_sr SR", "4. raw_sr SR enhanced"])
     labelled = list(zip(labels, crops))
@@ -416,6 +416,7 @@ def main() -> int:
         "edge_roi": list(edge_roi),
         "flat_roi": list(flat_roi),
         "fusion": res.metrics.get("fusion"),
+        "map_mode": res.metrics.get("cfa_kr_mode"),
         "panel_layout": list(panel_imgs.keys()),
         "enhance_strength": float(args.strength),
         "optics_sigma_est_lr_px": round(float(enh_sr.optics_sigma_lr), 4),

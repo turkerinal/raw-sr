@@ -7,73 +7,81 @@
   "reference_index": 4,
   "input_roi": [
     1504,
-    1000,
-    1024,
-    1024
+    1384,
+    640,
+    640
   ],
   "hr_shape_hxw": [
-    4096,
-    4096
+    2560,
+    2560
   ],
   "crop_xy_size": [
     816,
-    2736,
+    1200,
     384
   ],
   "zoom_subcrop_xy_size": [
     56,
-    152,
+    136,
     192
   ],
   "alignment_offset_hr_px": [
-    0.4172,
-    0.0055
+    0.034,
+    0.0559
   ],
-  "alignment_offset_norm_hr_px": 0.4173,
+  "alignment_offset_norm_hr_px": 0.0654,
   "edge_roi": [
-    960,
-    2016,
+    1008,
+    432,
     192,
     192
   ],
   "flat_roi": [
-    192,
-    1216,
+    1792,
+    448,
     128,
     128
   ],
+  "fusion": "map",
+  "map_mode": "precise",
+  "panel_layout": [
+    "single_bicubic",
+    "single_enhanced",
+    "old_default_enhanced",
+    "map_default"
+  ],
   "enhance_strength": 0.65,
-  "optics_sigma_est_lr_px": 0.2129,
+  "optics_sigma_est_lr_px": 0.3637,
   "image": {
     "path": "docs/images/showcase_hdrplus_0382_4x.png",
     "shape_hxw": [
       852,
       1548
     ],
-    "size_kb": 1060.0,
-    "exposure": 2.139,
-    "max_clip_pct": 0.726
+    "size_kb": 1042.2,
+    "exposure": 2.027,
+    "max_clip_pct": 0.69
   },
   "panels": {
     "single_bicubic": {
-      "mtf50_cyc_per_lr_px": 0.2157,
-      "flat_immerkaer_sigma": 4e-06,
-      "flat_std_sigma": 0.00388
+      "mtf50_cyc_per_lr_px": 0.3328,
+      "flat_immerkaer_sigma": 5e-06,
+      "flat_std_sigma": 0.007026
     },
     "single_enhanced": {
-      "mtf50_cyc_per_lr_px": 1.536,
-      "flat_immerkaer_sigma": 4e-05,
-      "flat_std_sigma": 0.003993
+      "mtf50_cyc_per_lr_px": 0.3278,
+      "flat_immerkaer_sigma": 6e-05,
+      "flat_std_sigma": 0.007193
     },
-    "raw_sr": {
-      "mtf50_cyc_per_lr_px": 0.2347,
-      "flat_immerkaer_sigma": 0.000126,
-      "flat_std_sigma": 0.003417
+    "old_default_enhanced": {
+      "mtf50_cyc_per_lr_px": 0.5564,
+      "flat_immerkaer_sigma": 0.000119,
+      "flat_std_sigma": 0.006693
     },
-    "raw_sr_enhanced": {
-      "mtf50_cyc_per_lr_px": 0.2747,
-      "flat_immerkaer_sigma": 0.000125,
-      "flat_std_sigma": 0.003412
+    "map_default": {
+      "mtf50_cyc_per_lr_px": 0.7444,
+      "flat_immerkaer_sigma": 4.2e-05,
+      "flat_std_sigma": 0.006971
     }
   }
 }

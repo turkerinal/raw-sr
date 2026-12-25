@@ -28,40 +28,39 @@ is no longer the primary UI.
 ```
 desktop/
   ARCHITECTURE.md            # this file (frozen contract)
-  package.json               # electron + vite + react  [ORCHESTRATOR]
-  electron.vite.config.ts    # [ORCHESTRATOR]
-  tsconfig*.json             # [ORCHESTRATOR]
-  electron-builder.yml       # [AGENT-B] packaging
+  package.json               # electron + vite + react
+  electron.vite.config.ts
+  tsconfig*.json
+  electron-builder.yml       # packaging
   src/
-    shared/ipc.ts            # shared IPC + DTO types     [ORCHESTRATOR]
-    main/index.ts            # Electron main             [AGENT-B]
-    preload/index.ts         # preload / contextBridge   [AGENT-B]
+    shared/ipc.ts            # shared IPC + DTO types
+    main/index.ts            # Electron main
+    preload/index.ts         # preload / contextBridge
     renderer/
       index.html
       src/
-        main.tsx             # [ORCHESTRATOR]
-        App.tsx              # wiring + layout            [ORCHESTRATOR]
-        styles/global.css    # design tokens / theme      [ORCHESTRATOR]
-        api/types.ts         # DTOs shared with backend    [ORCHESTRATOR]
-        api/client.ts        # HTTP client                 [ORCHESTRATOR]
-        ui/                  # design-system primitives    [ORCHESTRATOR]
+        main.tsx
+        App.tsx              # wiring + layout
+        styles/global.css    # design tokens / theme
+        api/types.ts         # DTOs shared with backend
+        api/client.ts        # HTTP client
+        ui/                  # design-system primitives
         features/
-          files/             # names-only list + validation [AGENT-C]
-          roi/               # zoomable ROI/search editing  [AGENT-D]
-          process/           # SR ratio + controls         [AGENT-F]
-          result/            # alignment, before/after, view [AGENT-E]
+          files/             # names-only list + validation
+          roi/               # zoomable ROI/search editing
+          process/           # SR ratio + controls
+          result/            # alignment, before/after, view
   backend/
-    requirements.txt         # fastapi, uvicorn           [ORCHESTRATOR]
+    requirements.txt         # fastapi, uvicorn
     __init__.py
-    server.py                # FastAPI app                [AGENT-A]
-    jobs.py                  # job manager/threads        [AGENT-A]
-    imaging.py               # ndarray -> PNG data URL     [AGENT-A]
-    session.py               # loaded-frame cache          [AGENT-A]
+    server.py                # FastAPI app
+    jobs.py                  # job manager/threads
+    imaging.py               # ndarray -> PNG data URL
+    session.py               # loaded-frame cache
 ```
 
-**Rule:** each agent edits ONLY the files it owns. Never touch another agent's
-files. The ORCHESTRATOR-owned files are the integration surface: their exported
-signatures are frozen — build against them, do not change them.
+The exported signatures of the shared files (`shared/ipc.ts`, `api/`, `ui/`) are
+the integration surface: build against them, do not change them casually.
 
 ---
 
@@ -499,7 +498,7 @@ required; instead show a message. `saveFile` falls back to a prompt.
 
 ---
 
-## Design system (ORCHESTRATOR-owned, frozen exports)
+## Design system (frozen exports)
 
 `src/renderer/src/ui/index.ts` re-exports:
 
@@ -523,7 +522,7 @@ modern, minimal. Components use tokens, never hard-coded colors.
 
 ---
 
-## Frontend state (ORCHESTRATOR-owned: `App.tsx`)
+## Frontend state (`App.tsx`)
 
 `App` owns all state and passes props to feature components. Feature components
 are **presentational + local interaction only**; they call callbacks from props.
@@ -614,9 +613,9 @@ launching (used by the backend test suite and handy for "is my GPU seen?").
 
 - `npm run typecheck` clean.
 - `npm run build` succeeds.
-- Backend: `python -m pytest desktop/backend/tests -q` (AGENT-A adds tests) and
+- Backend: `python -m pytest desktop/backend/tests -q` and
   `GET /api/health` responds.
-- End-to-end (ORCHESTRATOR): `desktop/scripts/e2e-smoke.mjs` boots the backend
+- End-to-end: `desktop/scripts/e2e-smoke.mjs` boots the backend
   against a synthetic/mock burst, drives the API, asserts every SPEC §10 feature
   path returns data. The synthetic DNG-free path uses `scripts/smoke.py`-style
-  synthetic frames exposed via a `/api/dev/synthetic` helper (AGENT-A).
+  synthetic frames exposed via a `/api/dev/synthetic` helper.

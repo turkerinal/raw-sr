@@ -24,8 +24,6 @@
  *   • whenever the SEARCH changes directly (numeric edit, handle resize), it is
  *     clamped with `clampSearchContainsTarget(search, target)` so it can never
  *     end up smaller than / outside the target.
- *
- * Owned by AGENT-D.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { MotionInfo, Rect } from '../../api/types'

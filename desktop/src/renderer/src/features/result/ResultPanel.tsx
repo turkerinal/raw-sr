@@ -5,8 +5,6 @@
  *
  * Layout order (top → bottom): warnings → Alignment → Comparison → Metrics →
  * View Transform → Quality map.
- *
- * Owned by AGENT-E.
  */
 import type { Alignment, ResultPayload, ViewTransform } from '../../api/types'
 import { Badge, Button, Card, EmptyState, Slider, ZoomPanView } from '../../ui'
@@ -190,6 +188,10 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
   const { report, images, alignment } = result
   const qualityMap = typeof alignment.map === 'string' ? alignment.map.trim() : ''
   const isMap = report.metrics.fusion === 'map'
+  // The core falls back to drizzle when an automatically chosen MAP run fails.
+  const fusionReason = String(report.metrics.fusion_reason ?? '')
+  const mapFellBack = !isMap && fusionReason.includes('map failed')
+  const mapOutOfMemory = /out ?of ?memory/i.test(fusionReason)
   const engine = engineText(
     report.metrics as { fusion?: unknown; fusion_reason?: unknown; cfa_kr_engine?: unknown; opencl_scatter?: unknown; opencl_device?: unknown }
   )
@@ -250,6 +252,17 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
             <span>
               <strong>Memory heads-up (not fatal):</strong> {memoryWarning} The result was produced
               — reduce the SR ratio or the ROI next time if the machine felt short on memory.
+            </span>
+          </div>
+        )}
+
+        {mapFellBack && (
+          <div className="warning-banner">
+            <span aria-hidden="true">⚠</span>
+            <span>
+              The MAP solver could not run ({mapOutOfMemory ? 'not enough GPU memory' : 'GPU error'}),
+              so this result uses the simpler drizzle method.{' '}
+              {mapOutOfMemory && 'Close other programs that use the GPU or choose a smaller ROI, then process again.'}
             </span>
           </div>
         )}

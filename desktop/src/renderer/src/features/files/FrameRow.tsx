@@ -6,8 +6,6 @@
  * The row itself is clickable and opens the frame in the ROI panel via
  * `onSelect`; the skip/remove controls swallow the click so acting on them does
  * not also change the selection. Presentational only — state comes from props.
- *
- * Owned by AGENT-C.
  */
 import type { KeyboardEvent, MouseEvent } from 'react'
 import type { FrameInfo } from '../../api/types'

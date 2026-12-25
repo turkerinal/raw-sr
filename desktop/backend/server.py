@@ -1,6 +1,5 @@
 """FastAPI backend exposing the raw_sr multi-frame SR engine as HTTP.
 
-Owned by AGENT-A. Baseline implementation by the orchestrator.
 Run:  python -m desktop.backend.server --port 8765
 """
 from __future__ import annotations

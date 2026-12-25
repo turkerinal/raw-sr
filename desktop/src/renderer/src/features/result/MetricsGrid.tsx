@@ -9,8 +9,6 @@
  * the denoised LR stack, i.e. acutance relative to an already-averaged
  * baseline). The stack-relative numbers live in the result panel's Advanced
  * section, where they cannot be read as a resolution "proof".
- *
- * Owned by AGENT-E.
  */
 import type { Report } from '../../api/types'
 

@@ -4,8 +4,6 @@
  *
  * Progress is no longer rendered here — App owns the progress bar in the
  * static-scene warning slot (see ARCHITECTURE.md).
- *
- * Owned by AGENT-F.
  */
 import type { MotionInfo } from '../../api/types'
 import { Badge, Button, Card } from '../../ui'

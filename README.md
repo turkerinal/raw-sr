@@ -13,7 +13,7 @@ Classical signal processing for handheld RAW bursts: sub-pixel registration, a f
 
 ![HDR+ 0919 2x honest 4-panel comparison](docs/images/showcase_hdrplus_0919_2x.png)
 
-*`HDR+ 0919_20150910_131720_137` (building facade), **2×** scale, 8/8 frames, reference frame `#5`. All four panels share the exact same HR lattice (single-frame–MAP offset over the full frame `0.02 HR px`, old–new default `0.01 HR px`) and the same linear exposure + `gamma = 2.2`. Left to right: **(1)** single reference frame (bicubic), **(2)** single frame + classical enhancement (fairness baseline), **(3)** previous default (`demosaic_drizzle`) + classical enhancement, **(4)** new 2× default: forward-model MAP SR that also inverts the lens blur measured from the burst (`fusion="auto"`, `map_mode="wp13"`, no extra sharpening; `docs/WP13_MAP_REAL.md`, `docs/WP15_MAP_DEFAULT.md`). Bottom row: 2× nearest-neighbour zoom of the highest-texture region. The louvre lines in (4) are clearly sharper and higher in contrast; the regular pixel texture of the earlier MAP version is gone. **Honest note:** in the zoom some dark lines look slightly darker than their neighbours (a mild beat pattern). Source data: HDR+ Burst Photography Dataset (Hasinoff et al., 2016), CC-BY-SA; this image is derived from that dataset and shared under the same license.*
+*A building facade shot handheld (HDR+ `0919`, 8 frames), enlarged **2×**. The louvres are too fine for the sensor's colour pattern in one shot, so a single frame **(1, 2)** shows wide false-colour bands (moiré). The eight frames together contain the real lines: drizzle **(3)** recovers them, and raw-sr's default solver **(4)** separates them with 21 % more contrast than (3) and without extra sharpening. The false-colour banding drops from `17` in a single frame to `7` with drizzle and `2` with raw-sr (8-bit levels). All panels share one pixel grid (offset `0.01` px), one exposure and `gamma = 2.2`; the bottom row is a 2× zoom. **Honest note:** at high zoom a faint vertical ripple, about 5 % of the line contrast, remains in (4). It is left over from the Bayer sampling. Source: HDR+ Burst Photography Dataset (Hasinoff et al., 2016), CC-BY-SA; this image is shared under the same licence.*
 
 
 ## Why this project exists
@@ -21,8 +21,6 @@ Classical signal processing for handheld RAW bursts: sub-pixel registration, a f
 Most "AI upscalers" make an image look sharper by **predicting** detail a neural network has learned from other photos. The result can look convincing, but the added detail is a guess: it may not exist in the scene you photographed.
 
 raw-sr takes the opposite approach. A handheld burst of RAW frames contains real, slightly shifted samples of the same scene; raw-sr registers them with sub-pixel accuracy and **solves** for the higher-resolution image that best explains those measured samples (Bayer sampling, lens blur and noise are modelled explicitly). Every pixel of the output is constrained by data that was actually recorded. Nothing is hallucinated, and the project keeps its claims honest: each result is shown pixel-aligned against a single frame and the previous method, with the measurements and the caveats next to it.
-
-**On AI assistance.** This project is not "anti-AI". The software itself contains no neural networks or trained models, because its goal is clarity that comes from measurement rather than predictive reconstruction. The *development*, however, was done with substantial help from AI coding assistants (research surveys, implementation, tests, evaluation scripts and documentation), under human direction and review. All numbers in this README come from scripts in this repository and can be reproduced.
 
 ## What it does
 
@@ -61,7 +59,7 @@ The images below are real screenshots of the app (full screen, 1920×1080) taken
 
 ![Burst loaded: 8 frames on the left, frame preview on the right](docs/images/gui_loaded.png)
 
-**1. Burst loaded.** Left to right: frame list, super-resolution ratio (default 2×), warnings (“achievable ~1.5×”: an 8-frame burst does not fully support a 2× request) and the region (ROI) preview.
+**1. Burst loaded.** Left to right: frame list, super-resolution ratio (default 2×), warnings (an 8-frame burst does not fully support a 2× request) and the region (ROI) preview.
 
 ![Settings and ROI panel with target ROI and search area drawn](docs/images/gui_settings_roi.png)
 
@@ -96,7 +94,7 @@ The images below are real screenshots of the app (full screen, 1920×1080) taken
 
 ![HDR+ 0382 4x experimental comparison](docs/images/showcase_hdrplus_0382_4x.png)
 
-*`HDR+ 0382_20150912_130914_161`, **4× (experimental)** scale. Because short 8–9 frame bursts fill only 5–7 of the 16 sub-pixel bins on a 4× grid, 3× and 4× are marked experimental. Source data: HDR+ Burst Photography Dataset (Hasinoff et al., 2016), CC-BY-SA.*
+*HDR+ `0382`, **4× (experimental)**. Short bursts of 8–9 frames fill only 5–7 of the 16 sub-pixel positions of a 4× grid, which is why 3× and 4× are marked experimental. Source: HDR+ Burst Photography Dataset (Hasinoff et al., 2016), CC-BY-SA.*
 
 ## How much resolution do I really gain?
 
@@ -108,19 +106,29 @@ The honest answer: **focus on 2×.** Physically, how much real resolution a hand
 <details>
 <summary><b>Measurement tables and synthetic ground-truth results</b></summary>
 
-### Measured on Real Bursts (2×, Pixel-Aligned)
+### Measured on real bursts
 
-Real-edge MTF50 (cycles / LR pixel) and flat-area standard deviation (`flat_std`) measured by `scripts/make_showcase.py`:
+One frame is left out of the fusion and then predicted from the result. The better the result, the smaller the error. The figure is the improvement over drizzle in dB (`scripts/eval_precise.py`):
 
-| Burst (2×) | 1: Single frame (bicubic) | 2: Single + enhance | 3: Old default + enhance | 4: New default (MAP) |
+| Burst | 2× | 3× | 4× |
+|---|---|---|---|
+| HDR+ `0382` (8 frames) | +2.76 | +2.30 | +2.29 |
+| HDR+ `0919` (8 frames) | +1.56 | +2.50 | +2.47 |
+| Pixel 4a (20 frames) | +0.90 | +1.15 | +0.99 |
+| Samsung (14 frames) | +0.15 | −0.02 | −0.04 |
+| own9 (9 frames, with motion) | −1.71 | – | – |
+
+`own9` scores lower because a person walks through it: raw-sr shows them once, at the reference moment, while the score rewards averaging all positions. Without that area the two are level.
+
+**Noise in flat areas** (standard deviation, `scripts/make_showcase.py`):
+
+| Burst (2×) | Single frame | Single + enhance | Drizzle + enhance | raw-sr default (MAP) |
 |---|---|---|---|---|
-| **HDR+ `0919`** (8/8 frames) | MTF50 `0.367` · σ `0.00356` | MTF50 `0.682` · σ `0.00426` | MTF50 `0.882` · σ `0.00157` | MTF50 `0.383` · σ `0.00181` |
-| **HDR+ `0382`** (8/8 frames) | MTF50 `0.143` · σ `0.00216` | MTF50 `0.179` · σ `0.00243` | MTF50 `0.112` · σ `0.00105` | MTF50 `0.120` · σ `0.00129` |
-| **Own 9-frame** (roof tiles) | MTF50 `0.051` · σ `0.00263` | MTF50 `0.142` · σ `0.00314` | MTF50 `0.126` · σ `0.00132` | MTF50 `0.052` · σ `0.00131` |
+| HDR+ `0919` | 0.0037 | 0.0044 | 0.0016 | 0.0025 |
+| HDR+ `0382` | 0.0027 | 0.0029 | 0.0021 | 0.0023 |
+| own9 | 0.0026 | 0.0031 | 0.0013 | 0.0013 |
 
-*Note: this automatic edge MTF50 disagrees with the images for the new MAP: on `own9` and `0919`, (4) is visibly the sharpest panel yet scores a low MTF50. The measurement counts sharpening overshoot and aliasing (values above 0.5) as sharpness, so it is given here only as a rough indicator. The new MAP's flat-area noise is on par with the old path + enhancement (`own9`: `0.00131` vs `0.00132`). The reliable measure of the sharpness gain is known ground truth: on the synthetic scene, versus the old default + enhancement, **+1.0 / +1.4 / +1.9 dB** at lens blur σ `0.35 / 0.60 / 0.90` LR px, MTF50 `0.60 → 0.83`, `0.44 → 0.75`, `0.31 → 0.58` (`docs/WP15_MAP_DEFAULT.md`).*
-
-**How to read these numbers (honest interpretation):** MTF50 alone does not show the gain. The high MTF50 values on the single frame and single + enhance (e.g. `0.682` for `0919`, above the LR Nyquist limit of `0.5` cycles/pixel) are not real detail; they come from **aliasing** and noise being measured as edge sharpness. The real visible difference: on the single frame the fine horizontal lines turn into broad **moiré bands**, while `raw_sr` SR resolves the same lines evenly one by one, with about 3× lower flat-area noise. On `0382` the old path's enhanced SR scored a lower MTF50 than plain SR (`0.112` < `0.338`, previous measurement); MAP is the most detailed panel on this scene without extra sharpening. At 2× the gain does not grow automatically with frame count: on a 20-frame Pixel 4a burst the held-out gain was not higher than with 9 frames (`+0.64` / `+0.82 dB`). Hand drift and parallax alignment errors limit the benefit of more frames.
+Earlier versions of this page listed an automatic edge MTF50 here. It was removed because it contradicts the images: it counts moiré and sharpening halos as sharpness, and it changes a lot depending on which edge it picks. More frames do not automatically help either: hand drift and parallax limit the gain at 2×.
 
 ### Synthetic Ground-Truth Numbers — *Synthetic Target Only*
 
@@ -128,7 +136,7 @@ On an analytical forward model (lens PSF + sensor box + Bayer mosaic + Poisson/r
 
 - **Classical enhancement (`raw_sr/core/enhance.py`, WP2):** At 2×, MTF50 **+66.8%** and GT PSNR vs sensor **+3.61 dB** (`30.22 → 33.83 dB`); at 4×, MTF50 **+44.8%** and GT PSNR **+3.01 dB** (`30.42 → 33.44 dB`), with 0% flat-area noise growth.
 - **Direct Bayer CFA kernel regression (`fusion="cfa_kr"`, WP1 — experimental opt-in):** On the synthetic target, gains **+3.64 dB** at 2× (IBP=1) / **+4.22 dB** (IBP=0) and **+4.14 dB** at 4×; not yet better on real data due to camera colour-matrix calibration and runtime, so `demosaic_drizzle` remains the default.
-- **Precise MAP (`map_mode="precise"`, WP17 — default at 2×/3×/4× with a CUDA GPU):** Adds re-registration through the forward model, per-frame rejection of moving or hidden areas, depth-aware flow and burst cross-validation to the solver below. On real held-out frames it beats drizzle by **+2.73 / +1.48 / +0.83 / +0.15 dB** on four bursts at 2×, and scores **1.78 dB worse** on `own9`, where a person walks through (level with drizzle once that area is left out). Runs take longer: about 40 s for a 1024 px region. Details and limits: [`docs/WP17_PRECISION.md`](docs/WP17_PRECISION.md).
+- **Precise MAP (`map_mode="precise"`, WP17 — default at 2×/3×/4× with a CUDA GPU):** Adds re-registration through the forward model, per-frame rejection of moving or hidden areas, depth-aware flow and burst cross-validation to the solver below. Results on real bursts are in the table above. Runs take longer: about 40 s for a 1024 px region. Details and limits: [`docs/WP17_PRECISION.md`](docs/WP17_PRECISION.md).
 - **Lens-aware MAP (`map_mode="wp13"`, WP13/WP15 — previous default):** The first MAP version (`map_mode="legacy"`, WP8/WP11/WP12) modelled only the pixel aperture, so the real lens blur (measured σ `0.4–1.1` LR px) stayed in the result. The new version estimates the lens blur per channel from the burst (the smaller of the single reference frame and fused estimates; `0.35` when too few clean edges exist) and solves with a Poisson-Gaussian noise model, an L-BFGS solver and Huber-TV, chroma and Nyquist priors; where frames disagree (parallax, speculars) a local envelope limits overshoot. Synthetic scene versus old default + enhancement: **+1.0 / +1.4 / +1.9 dB** (lens σ `0.35 / 0.60 / 0.90`); on the four publishable real bursts colour drift `< 1%`, edge overshoot at most `1.3×` the old path + enhancement, lower flat-area noise. Without a GPU, `fusion="auto"` still uses `demosaic_drizzle` (MAP on CPU takes about 13 minutes). Survey of classical SR methods and an opt-in PnP solver: `docs/WP14_RESEARCH.md`, `docs/WP14_PNP_SR.md`.
 
 </details>

@@ -2,8 +2,6 @@
  * Presentational pieces of the ROI editor: the translucent overlay rectangle
  * (with its 8 resize handles) drawn on top of the preview, and the numeric
  * readout row for one ROI.
- *
- * Owned by AGENT-D.
  */
 import type { CSSProperties } from 'react'
 import type { Rect } from '../../api/types'

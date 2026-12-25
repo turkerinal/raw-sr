@@ -22,8 +22,7 @@ Comparison of pre-`integ/C1` `master` (`826bc65`) and current `master`
 `drizzle_low_cov_thresh=0.0`, in-place VST + freed IBP temporaries).
 
 - **Real burst (9-DNG handheld, ROI `(1650, 1240, 1024, 1024)`, 2×/3×/4×,
-  all 9 frames held out):** numbers from `docs/agent-reports/2026-11-22-C5-final.md`
-  (`_C5final` vs `826bc65`). Note: `scripts/compare_versions.py` could not refresh
+  all 9 frames held out):** `_C5final` vs `826bc65`. Note: `scripts/compare_versions.py` could not refresh
   `output/compare/` in the C6 sandboxed session because `test_data` symlinks
   outside the workspace (`test_data`); the
   `output/compare/` panels remain from the 2026-11-20 run below.

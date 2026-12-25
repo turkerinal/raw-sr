@@ -1,8 +1,6 @@
 /**
  * Motion sufficiency feedback: the engine's verdict plus average/max shift
  * between frames. SPEC §10.
- *
- * Owned by AGENT-F.
  */
 import type { MotionInfo } from '../../api/types'
 import { Badge } from '../../ui'

@@ -1,7 +1,5 @@
 """Background job manager (threads) for SR processing.
 
-Owned by AGENT-A. Baseline implementation by the orchestrator.
-
 Cancellation model
 ------------------
 A job carries a :class:`threading.Event`. Worker code polls

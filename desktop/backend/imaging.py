@@ -1,6 +1,4 @@
 """Image helpers: ndarray -> PNG data URL, resizing, heatmaps, view transform.
-
-Owned by AGENT-A. Baseline implementation by the orchestrator.
 """
 from __future__ import annotations
 

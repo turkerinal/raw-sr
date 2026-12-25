@@ -5,8 +5,6 @@
  * `width` x `height`). Display coordinates are only produced at render time by
  * mapping a source value onto a percentage of the rendered preview box; the
  * zoom/pan transform that lives in ROIPanel is inverted before calling in here.
- *
- * Owned by AGENT-D.
  */
 import type { MotionInfo, Rect } from '../../api/types'
 

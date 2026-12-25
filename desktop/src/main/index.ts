@@ -2,8 +2,6 @@
  * Electron main process: boots the Python FastAPI backend on a free port,
  * waits until it is healthy, opens the window and exposes native dialogs over
  * IPC.
- *
- * Owned by AGENT-B.
  */
 import {
   app,
@@ -41,7 +39,7 @@ const HAS_BUNDLED_PYTHON = app.isPackaged && existsSync(BUNDLED_PYTHON)
 
 // Optional GPU add-on (CuPy + CUDA libraries, ~2 GB) installed per user by
 // `--install-gpu`, so the AppImage itself stays small. Added to PYTHONPATH
-// only when present; without it the core falls back to demosaic_drizzle.
+// only when present and the bundled Python runs; without it the core falls back to demosaic_drizzle.
 const GPU_SITE = join(
   process.env.XDG_DATA_HOME?.trim() || join(homedir(), '.local', 'share'),
   'raw-sr',
@@ -161,7 +159,10 @@ async function startBackend(): Promise<number> {
     cwd: BACKEND_BASE,
     env: {
       ...process.env,
-      PYTHONPATH: existsSync(GPU_SITE) ? `${BACKEND_BASE}:${GPU_SITE}` : BACKEND_BASE,
+      // The add-on is compiled for the bundled interpreter. With any other
+      // Python it would shadow a working CuPy and silently disable the GPU.
+      PYTHONPATH:
+        HAS_BUNDLED_PYTHON && existsSync(GPU_SITE) ? `${BACKEND_BASE}:${GPU_SITE}` : BACKEND_BASE,
       // The bundled interpreter must not pick up the user's ~/.local packages.
       ...(HAS_BUNDLED_PYTHON ? { PYTHONNOUSERSITE: '1' } : {}),
       RAW_SR_API_TOKEN: backendToken,

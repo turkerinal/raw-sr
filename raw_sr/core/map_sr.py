@@ -1348,6 +1348,35 @@ def _nyquist_penalty_value_and_grad_gpu(cp, x_g):
     return val, grad
 
 
+def _blind_filter(ratio: float) -> np.ndarray:
+    """1-D filter passing only what a sensor pixel cannot see.
+
+    A pixel integrates over its own width, so a pattern of exactly one pixel
+    period (``ratio`` HR px) leaves no trace in any frame, whatever the
+    sub-pixel shift. Whatever a solution holds there is made up by the solver.
+    Narrow band around that frequency, gain 1 at its centre, 0 at DC.
+    """
+    n = 16 if ratio <= 2.0 else int(np.ceil(4 * ratio * ratio / 2.0)) * 2
+    b = np.array([1.0])
+    for _ in range(n):
+        b = np.convolve(b, [0.5, 0.5])
+    k = np.arange(n + 1) - n // 2
+    c = np.cos(2 * np.pi * k / ratio)
+    f = b * c
+    f -= b * f.sum()
+    return (f / np.sum(f * c)).astype(np.float32)
+
+
+def _blind_penalty_value_and_grad(xp, convolve1d, x, f):
+    """0.5 * ||f_x * x||^2 + 0.5 * ||f_y * x||^2 and its gradient (f symmetric)."""
+    val, grad = 0.0, xp.zeros_like(x)
+    for axis in (0, 1):
+        d = convolve1d(x, f, axis=axis, mode="constant")
+        val += 0.5 * float(xp.sum(d * d, dtype=xp.float64))
+        grad += convolve1d(d, f, axis=axis, mode="constant")
+    return val, grad
+
+
 # --------------------------------------------------------------------------- #
 # Main MAP-SR solver
 # --------------------------------------------------------------------------- #
@@ -2014,6 +2043,7 @@ def _solve_map_wp13_cpu(
     luma_weight: float,
     chroma_weight: float,
     nyquist_weight: float,
+    blind_weight: float = 0.0,
     huber_kappa: float,
     discrepancy_adapt: bool,
     lbfgs_m: int,
@@ -2056,6 +2086,8 @@ def _solve_map_wp13_cpu(
     lam_luma = cfg["lam_luma"]
     lam_chroma = cfg["lam_chroma"]
     lam_nyq = cfg["lam_nyq"]
+    lam_blind = float(blind_weight) * lam_nyq / float(nyquist_weight) if nyquist_weight else 0.0
+    f_blind = _blind_filter(float(ratio)) if lam_blind > 0.0 else None
     kappa = np.float32(max(huber_kappa, 0.5))
     inv_kappa2 = np.float32(1.0 / (float(kappa) * float(kappa)))
     kappa2 = np.float32(float(kappa) * float(kappa))
@@ -2169,6 +2201,11 @@ def _solve_map_wp13_cpu(
         if lam_nyq > 0.0:
             nyq_val, g_nyq = _nyquist_penalty_value_and_grad_cpu(x)
             grad += np.float32(lam_nyq) * g_nyq
+        if f_blind is not None:
+            from scipy.ndimage import convolve1d
+            v, g = _blind_penalty_value_and_grad(np, convolve1d, x, f_blind)
+            nyq_val += v * lam_blind / lam_nyq
+            grad += np.float32(lam_blind) * g
 
         total_obj = data_val + ll * luma_val + lam_chroma * (cr_val + cb_val) + lam_nyq * nyq_val
         rms_u = float(np.sqrt(sq_u / max(total_valid, 1)))
@@ -2340,6 +2377,7 @@ def _solve_map_wp13_gpu(
     luma_weight: float,
     chroma_weight: float,
     nyquist_weight: float,
+    blind_weight: float = 0.0,
     huber_kappa: float,
     discrepancy_adapt: bool,
     lbfgs_m: int,
@@ -2377,6 +2415,9 @@ def _solve_map_wp13_gpu(
     lam_luma = cfg["lam_luma"]
     lam_chroma = cfg["lam_chroma"]
     lam_nyq = cfg["lam_nyq"]
+    lam_blind = float(blind_weight) * lam_nyq / float(nyquist_weight) if nyquist_weight else 0.0
+    f_blind = _blind_filter(float(ratio)) if lam_blind > 0.0 else None
+    f_blind_g = None if f_blind is None else cp.asarray(f_blind)
     kappa = cp.float32(max(huber_kappa, 0.5))
     inv_kappa2 = cp.float32(1.0 / (float(huber_kappa) ** 2))
     kappa2 = cp.float32(float(huber_kappa) ** 2)
@@ -2534,6 +2575,11 @@ def _solve_map_wp13_gpu(
         if lam_nyq > 0.0:
             nyq_val, g_nyq = _nyquist_penalty_value_and_grad_gpu(cp, xg)
             grad_g += cp.float32(lam_nyq) * g_nyq
+        if f_blind is not None:
+            from cupyx.scipy.ndimage import convolve1d
+            v, g = _blind_penalty_value_and_grad(cp, convolve1d, xg, f_blind_g)
+            nyq_val += v * lam_blind / lam_nyq
+            grad_g += cp.float32(lam_blind) * g
 
         data_val, sq_u = (float(v) for v in sums.get())
         total_obj = data_val + ll * luma_val + lam_chroma * (cr_val + cb_val) + lam_nyq * nyq_val

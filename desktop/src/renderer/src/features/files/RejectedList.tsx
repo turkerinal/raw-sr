@@ -1,8 +1,6 @@
 /**
  * Rejected files section: shows files the backend refused, with the reason and
  * the SPEC §10 RAW-only policy note. Renders nothing when there are no rejects.
- *
- * Owned by AGENT-C.
  */
 import type { RejectedFile } from '../../api/types'
 import { Badge } from '../../ui'

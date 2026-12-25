@@ -1,4 +1,4 @@
-# Packaging config. Owned by AGENT-B.
+# Packaging config.
 #
 # The Electron app spawns `python -m desktop.backend.server`, so the bundled
 # Python code must keep the `desktop` package layout in `extraResources`

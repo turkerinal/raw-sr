@@ -9,8 +9,6 @@
  *
  * The per-pixel alignment-quality heatmap moved to its own "Quality map"
  * section at the bottom of the result panel (ResultPanel).
- *
- * Owned by AGENT-E.
  */
 import type { Alignment } from '../../api/types'
 import { Badge } from '../../ui'

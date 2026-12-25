@@ -247,6 +247,9 @@ def local_field(eng: _Engine, z, zx, zy, y, W, ratio, sigma, weight, *,
     return fit(xp.ones((h, w), dtype=bool)), before, after
 
 
+_ALIAS_GAIN = 1.0
+
+
 def _half_green(y, pattern, blur: float):
     """Half-resolution green without hot pixels (pixel i sits at 2i + 0.5)."""
     import cv2
@@ -258,6 +261,37 @@ def _half_green(y, pattern, blur: float):
 
 
 _TO_HALF = np.array([[0.5, 0, -0.25], [0, 0.5, -0.25], [0, 0, 1.0]])
+
+
+def _green_alias(y, pattern, blur: float, noise):
+    """Local energy of aliasing on the half grid, seen inside a single frame.
+
+    The two green sites of a Bayer cell sample the scene one pixel apart, so
+    fine repeated texture (louvres, fabric) aliases with a different phase in
+    each and their low-passed values disagree; content the sensor resolves
+    gives the same value in both, moving or not. The moire itself drifts from
+    frame to frame and would otherwise pass for motion.
+    """
+    import cv2
+    P = np.asarray(pattern_array(pattern))
+    h, w = y.shape[0] // 2 * 2, y.shape[1] // 2 * 2
+    sites = [(i, j) for i in (0, 1) for j in (0, 1) if P[i, j] in (1, 3)]
+    g0, g1 = (cv2.GaussianBlur(np.ascontiguousarray(y[i:h:2, j:w:2], dtype=np.float32), (0, 0), blur)
+              for i, j in sites)
+    g1 = g1 * np.float32(np.clip(np.median(g0) / max(float(np.median(g1)), 1e-4), 0.9, 1.1))
+    m = 0.5 * (g0 + g1)
+    (i0, j0), (i1, j1) = sites
+    # what the sites' distance alone explains on resolved content
+    gx = cv2.Sobel(m, cv2.CV_32F, 1, 0, scale=0.125) * (0.5 * (j1 - j0))
+    gy = cv2.Sobel(m, cv2.CV_32F, 0, 1, scale=0.125) * (0.5 * (i1 - i0))
+    a, b, _ = noise
+    floor = 2.0 * (a + b * np.clip(m, 0, 1)) / (4 * np.pi * blur ** 2) + (0.005 * m) ** 2
+    e = np.maximum(cv2.GaussianBlur((g1 - g0 - gx - gy) ** 2, (0, 0), 2.0) - 1.5 * floor, 0.0)
+    # Texture fills an area. A lone sharp edge also differs between the sites,
+    # but only along a line, and must not excuse a moving subject's outline.
+    e = cv2.morphologyEx(e, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    e = cv2.morphologyEx(e, cv2.MORPH_OPEN, np.ones((17, 17), np.uint8))
+    return cv2.GaussianBlur(e, (0, 0), 2.0)
 
 
 def _apply(W, p):
@@ -292,10 +326,11 @@ class DepthFlow:
         self.ok_ref, self.ok_mov = ok(self.to_mov, self.to_ref), ok(self.to_ref, self.to_mov)
 
 
-def _misfit_of(r, m, noise):
+def _misfit_of(r, m, noise, alias=None):
     """``q -> (misfit in variances, inside)`` of ``m`` sampled at ``q`` against ``r``.
 
-    Tolerances: the noise, 0.15 px of misregistration and 1 % brightness.
+    Tolerances: the noise, 0.15 px of misregistration, 1 % brightness and
+    ``alias``, the aliasing energy of both frames (see :func:`_green_alias`).
     """
     import cv2
     a, b, _ = noise
@@ -311,7 +346,11 @@ def _misfit_of(r, m, noise):
             return None
         g = cv2.remap(m, q, None, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
         gain = float(np.clip(np.median(r[v] / np.maximum(g[v], 1e-4)), 0.8, 1.25))
-        d = cv2.boxFilter((gain * g - r) ** 2 / var, -1, (3, 3))
+        tol = var
+        if alias is not None:
+            tol = var + _ALIAS_GAIN * (alias[0] + cv2.remap(
+                alias[1], q, None, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE))
+        d = cv2.boxFilter((gain * g - r) ** 2 / tol, -1, (3, 3))
         return np.minimum(d, 25.0), v
     return misfit
 
@@ -336,7 +375,8 @@ def dominant_pose(y_ref, y, W, noise, pattern, *, tol_px: float = 0.5,
     Wh = _TO_HALF @ W @ np.linalg.inv(_TO_HALF)
     Wh /= Wh[2, 2]
     grid = np.stack(np.meshgrid(np.arange(w), np.arange(h)), axis=-1).astype(np.float64)
-    misfit = _misfit_of(r, m, noise)
+    misfit = _misfit_of(r, m, noise,
+                        [_green_alias(q, pattern, 1.2, noise) for q in (y_ref, y)])
     before = misfit(_apply(Wh, grid).astype(np.float32))
     # A pose that fits (stars, any ordinary burst) came from a finer method
     # than the block flow below.
@@ -441,7 +481,8 @@ def depth_flow(y_ref, y, W, noise, pattern, lr_shape, *, min_share: float = 0.10
     Wh = _TO_HALF @ W @ np.linalg.inv(_TO_HALF)
     grid = np.stack(np.meshgrid(np.arange(w), np.arange(h)), axis=-1).astype(np.float32)
     on_ref = _apply(Wh, grid.astype(np.float64)).astype(np.float32)
-    misfit = _misfit_of(r, m, noise)
+    misfit = _misfit_of(r, m, noise,
+                        [_green_alias(q, pattern, 1.2, noise) for q in (y_ref, y)])
 
     first = misfit(on_ref)
     if first is None:
@@ -508,19 +549,26 @@ def motion_weights(ys, Ws, ref: int, noise, pattern, lr_shape, flows=None, lo: f
     D = _TO_HALF                                      # full -> half pixel centres
     Di = np.linalg.inv(D)
 
-    stack = []
+    stack, alias = [], []
     for k, (y, W) in enumerate(zip(ys, Ws)):
         g = _half_green(y, pattern, 1.2)
+        al = _green_alias(y, pattern, 1.2, noise)
         if flows is not None and flows[k] is not None:
             q = 0.5 * cv2.resize(flows[k].to_mov, (w, h), interpolation=cv2.INTER_AREA) - 0.25
             g = cv2.remap(g, q, None, cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT,
                           borderValue=float("nan"))
+            al = cv2.remap(al, q, None, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         elif k != ref:
             g = cv2.warpPerspective(g, D @ W @ Di, (w, h),
                                     flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP,
                                     borderMode=cv2.BORDER_CONSTANT, borderValue=float("nan"))
+            al = cv2.warpPerspective(al, D @ W @ Di, (w, h),
+                                     flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP,
+                                     borderMode=cv2.BORDER_REPLICATE)
         stack.append(g)
+        alias.append(_ALIAS_GAIN * al)
     G = np.stack(stack)
+    common_alias = np.median(np.stack(alias), axis=0)     # moire is no motion
     seen = np.isfinite(G)                            # outside a frame: no vote
     voters = seen.sum(axis=0)
     med = np.sort(np.where(seen, G, np.inf), axis=0)
@@ -535,9 +583,9 @@ def motion_weights(ys, Ws, ref: int, noise, pattern, lr_shape, flows=None, lo: f
         var = ((a + b * np.clip(t, 0, 1)) / (4 * np.pi * 1.44)
                + 0.075 ** 2 * (gx * gx + gy * gy) + (0.01 * t) ** 2 + 1e-9)
         out = []
-        for g, v in zip(G, seen):
+        for g, v, al in zip(G, seen, alias):
             v = v.astype(np.float32)
-            q = (cv2.boxFilter((g - t) ** 2 / var * v, -1, (3, 3))
+            q = (cv2.boxFilter((g - t) ** 2 / (var + al + common_alias) * v, -1, (3, 3))
                  / np.maximum(cv2.boxFilter(v, -1, (3, 3)), 1e-6))
             out.append(np.clip((hi - q) / (hi - lo), 0.0, 1.0).astype(np.float32))
         return np.stack(out)
@@ -708,7 +756,8 @@ def solve_precise(solver, x0, mosaics, transforms, ratio, pattern, w_arr,
                   reject: bool = True, first_iter: int = 40,
                   reg_tol_px: float = 0.1, reject_lo: float = 4.0,
                   reject_hi: float = 9.0, cross_validate: bool = True,
-                  tune_size: int = 288, ref_rgb: Optional[np.ndarray] = None):
+                  tune_size: int = 288, blind_weight: float = 0.2,
+                  ref_rgb: Optional[np.ndarray] = None):
     from .map_sr import build_psf_kernels_rgb, estimate_poisson_gaussian_noise
     ref = int(common["ref_index"])
     ratio = float(ratio)
@@ -722,7 +771,7 @@ def solve_precise(solver, x0, mosaics, transforms, ratio, pattern, w_arr,
         W = np.vstack([W, [0, 0, 1.0]]) if W.shape == (2, 3) else W
         Ws.append(W / W[2, 2])
     noise = common.get("noise") or estimate_poisson_gaussian_noise(ys[ref], pattern)
-    common = dict(common, noise=noise)
+    common = dict(common, noise=noise, blind_weight=blind_weight)
     a_var, b_gain, s_med = noise
     sats = list(sat_masks) if sat_masks is not None else [None] * n
     env_tol = common["env_tol"]

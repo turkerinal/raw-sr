@@ -155,11 +155,11 @@ drizzle is predicted as before. The thresholds are unchanged.
 
 | ID | MAP 2x | MAP 3x | MAP 4x | drizzle 2x | MAP 2x, region 1906,1496 |
 |---|---|---|---|---|---|
-| S1 flat SNR (N/A) | +0.38 dB | +0.05 dB | -0.43 dB | +2.74 dB | +3.75 dB |
-| S2 min HF vs any frame | **FAIL -2.32** | **FAIL -0.44** | **FAIL -1.70** | PASS +2.60 | PASS +3.58 |
-| S3 time | PASS 13.7 s | PASS 21.7 s | PASS 34.1 s | PASS 6.5 s | PASS 12.3 s |
+| S1 flat SNR (N/A) | +0.38 dB | +0.19 dB | -0.35 dB | +2.74 dB | +3.74 dB |
+| S2 min HF vs any frame | **FAIL -3.49** | **FAIL -7.59** | **FAIL -7.02** | PASS +2.60 | PASS +1.24 |
+| S3 time (limit 60 s) | PASS 14.3 s | PASS 23.6 s | PASS 37.1 s | PASS 6.5 s | PASS 28.6 s (GPU shared) |
 | S4-S8 | PASS | PASS | PASS | PASS | PASS |
-| P1 held-out min (mean) | **FAIL -1.23 (-0.47)** | **FAIL -1.37 (-0.64)** | **FAIL -1.40 (-0.70)** | **FAIL -0.04 (-0.02)** | **FAIL -3.19 (-1.24)** |
+| P1 held-out min (mean) | **FAIL -1.23 (-0.43)** | **FAIL -1.37 (-0.59)** | **FAIL -1.40 (-0.66)** | **FAIL -0.04 (-0.02)** | **FAIL -3.18 (-1.24)** |
 
 **Verdict: FAIL** in every column. What is known about the reasons:
 
@@ -172,6 +172,10 @@ drizzle is predicted as before. The thresholds are unchanged.
   sky, where frames disagree and little is averaged. S2 also counts a single
   frame's noise as high-frequency content. How much of the shortfall is this
   and how much is lost detail was not separated.
+- The moiré and mesh fix lowered S2 (2x: -2.32 to -3.49, 3x: -0.44 to -7.59, 4x:
+  -1.70 to -7.02) without making the held-out error worse (P1 mean 2x: -0.47 to -0.43, 3x:
+  -0.64 to -0.59, 4x: -0.70 to -0.66). S2 counts a mesh as detail, which would explain the drop;
+  this was not measured separately on this burst.
 
 The gains of MAP over drizzle were measured on other bursts (HDR+, Pixel 4a);
 an acceptance burst without motion is needed to decide P1 and S2 properly.
@@ -180,8 +184,7 @@ an acceptance burst without motion is needed to decide P1 and S2 properly.
 
 9-DNG burst, ROI 1024×1024 (`1650,1240`), homography, 9/9 frames, 1 IBP sweep
 with ratio-scaled VST edge-preserving MAP-IBP prox (`alpha=0.75`),
-`drizzle_low_cov_thresh=0.0`, `--heldout-sweep`, suffix `_C5final` (see
-`docs/agent-reports/2026-11-22-C5-final.md`).
+`drizzle_low_cov_thresh=0.0`, `--heldout-sweep`, suffix `_C5final`.
 
 | ID | 2× (ROI 1024) | 3× (ROI 1024) | 4× (ROI 1024) |
 |---|---|---|---|

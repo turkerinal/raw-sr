@@ -28,6 +28,19 @@ solver, and `fusion="demosaic_drizzle"` the classical path.
 3. Pixels that disagree with the model (motion, occlusion, reflections) are
    rejected per frame. Where too few frames see an area, the reference decides.
 4. Regularisation strength is chosen by cross-validation on the burst itself.
+5. A pattern whose period is exactly one sensor pixel averages to zero inside
+   every pixel, so no frame can see it and cross-validation cannot judge it. It
+   is penalised directly (`blind_weight`).
+6. Moiré differs from frame to frame just as motion does. The two green sites of
+   the Bayer pattern tell them apart: they disagree where the texture aliases
+   and agree where something really moved. Aliased areas get a higher tolerance
+   before a frame is rejected or a local flow is used.
+
+Points 5 and 6 fix a defect in the first public version of this solver
+(published 2026-12-25, replaced the same day): on fine louvres it drew a mesh
+one sensor pixel wide and yellow/blue patches. The held-out scores did not show
+it, for the reason given in point 5. The mesh amplitude in the test region went
+from 76.6 to 0.9 (units of 1e-4).
 
 **GPU**: registration refinement, the forward/adjoint operators and the
 optimiser's vector operations run in CUDA. The adjoint accumulates in fixed
@@ -52,13 +65,15 @@ registration, saturated pixels excluded (`scripts/eval_precise.py`).
 
 | Burst | wp13 | precise |
 |---|---|---|
-| HDR+ 0382 | +1.70 | **+2.73** |
-| HDR+ 0919 | +1.02 | **+1.48** |
-| Pixel 4a | +0.68 | **+0.83** |
+| HDR+ 0382 | +1.70 | **+2.76** |
+| HDR+ 0919 | +1.02 | **+1.56** |
+| Pixel 4a | +0.68 | **+0.90** |
 | Samsung (14 frames) | +0.07 | +0.15 |
-| own9 | +0.10 | **-1.78** |
+| own9 | +0.10 | **-1.71** |
 
 ### own9 taken apart
+
+(Measured before points 5 and 6 were added; the total is -1.71 now.)
 
 The burst contains things that move, and the score punishes showing them once,
 at the reference frame's moment, instead of averaging all positions.
@@ -80,21 +95,21 @@ and precise shows them once and clean.
 
 | Burst | 3x | 4x |
 |---|---|---|
-| HDR+ 0382 | +2.26 | +2.15 |
-| HDR+ 0919 | +2.55 | +2.48 |
-| Pixel 4a | +1.05 | +0.99 |
-| Samsung | -0.01 | -0.03 |
+| HDR+ 0382 | +2.30 | +2.29 |
+| HDR+ 0919 | +2.50 | +2.47 |
+| Pixel 4a | +1.15 | +0.99 |
+| Samsung | -0.02 | -0.04 |
 
 ### Synthetic scenes with known truth, PSNR in dB (two noise seeds)
 
 | Scene | before | precise |
 |---|---|---|
-| natural | 34.83 / 34.53 | 35.63 / 36.04 |
-| natural, noisy | 34.51 / 34.45 | 34.98 / **33.35** |
-| local deformation | 34.17 / 34.02 | 36.22 / 36.67 |
-| moving object | 21.8 / 21.3 | 33.43 / 34.13 |
-| star field | 41.65 / 42.09 | 47.50 / 51.12 |
-| star field, rotating | 41.74 / 42.24 | 48.06 / 51.06 |
+| natural | 34.83 / 34.53 | 35.70 / 36.05 |
+| natural, noisy | 34.51 / 34.45 | 35.16 / **33.76** |
+| local deformation | 34.17 / 34.02 | 35.20 / 36.45 |
+| moving object | 21.8 / 21.3 | 33.52 / 33.95 |
+| star field | 41.65 / 42.09 | 48.42 / 51.81 |
+| star field, rotating | 41.74 / 42.24 | 48.82 / 51.76 |
 
 Registration error against the truth is 0.005-0.026 px, except in the local
 deformation scene (0.16-0.21 px), where one homography cannot describe the true
@@ -106,7 +121,13 @@ evidence.
 
 - **own9**: no measurable gain on static parts and a clearly lower raw score
   because of moving content (table above).
-- **Noisy synthetic scene**: one of two seeds is 1.1 dB worse than before.
+- **Noisy synthetic scene**: one of two seeds is 0.7 dB worse than before.
+- **Finest louvres** (HDR+ 0919): a ripple with a period of two sensor pixels
+  remains, about 4 % of the line contrast. It is the residue of Bayer aliasing.
+  In that burst's flat test patch the noise is higher than drizzle's (standard
+  deviation 0.0025 against 0.0016; a single frame has 0.0037).
+- **Local deformation scene**: cross-validation switches between two nearly
+  equal smoothing settings, which moves the score by about 1 dB either way.
 - **Samsung burst**: practically no gain at any ratio.
 - **Time**: about 10 s for a 512 px region and 40 s for 1024 px (9 frames, 2x);
   drizzle needs about 8.5 s for the latter.

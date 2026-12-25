@@ -24,8 +24,6 @@
  * stays exact. The transform is `translate(offset) scale(zoom)` with
  * `transform-origin: 0 0`; the image and the overlay share one transformed
  * container.
- *
- * Owned by AGENT-D.
  */
 import {
   useCallback,

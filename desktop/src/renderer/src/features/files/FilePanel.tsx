@@ -3,8 +3,6 @@
  * auto-flagged blurry frames and a per-frame user override, a live active/total
  * count, and a rejected-files section. Names only — no thumbnails or previews.
  * SPEC §10: RAW-only validation with a clear rejection message.
- *
- * Owned by AGENT-C.
  */
 import type { FrameInfo, RejectedFile } from '../../api/types'
 import { Badge, Button, Card, EmptyState, Spinner } from '../../ui'

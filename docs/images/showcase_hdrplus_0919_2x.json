@@ -26,10 +26,10 @@
     160
   ],
   "alignment_offset_hr_px": [
-    0.0068,
-    -0.019
+    0.0069,
+    0.0079
   ],
-  "alignment_offset_norm_hr_px": 0.0202,
+  "alignment_offset_norm_hr_px": 0.0105,
   "edge_roi": [
     1320,
     400,
@@ -37,12 +37,13 @@
     160
   ],
   "flat_roi": [
-    816,
+    1056,
     912,
     96,
     96
   ],
   "fusion": "map",
+  "map_mode": "precise",
   "panel_layout": [
     "single_bicubic",
     "single_enhanced",
@@ -50,37 +51,37 @@
     "map_default"
   ],
   "enhance_strength": 0.65,
-  "optics_sigma_est_lr_px": 0.4014,
+  "optics_sigma_est_lr_px": 0.4018,
   "image": {
     "path": "docs/images/showcase_hdrplus_0919_2x.png",
     "shape_hxw": [
       724,
       1292
     ],
-    "size_kb": 636.8,
-    "exposure": 1.498,
-    "max_clip_pct": 0.077
+    "size_kb": 696.0,
+    "exposure": 1.85,
+    "max_clip_pct": 0.207
   },
   "panels": {
     "single_bicubic": {
       "mtf50_cyc_per_lr_px": 0.3668,
-      "flat_immerkaer_sigma": 0.000103,
-      "flat_std_sigma": 0.003558
+      "flat_immerkaer_sigma": 0.000106,
+      "flat_std_sigma": 0.003674
     },
     "single_enhanced": {
       "mtf50_cyc_per_lr_px": 0.682,
-      "flat_immerkaer_sigma": 0.000443,
-      "flat_std_sigma": 0.004259
+      "flat_immerkaer_sigma": 0.000448,
+      "flat_std_sigma": 0.004405
     },
     "old_default_enhanced": {
-      "mtf50_cyc_per_lr_px": 0.8824,
-      "flat_immerkaer_sigma": 0.000119,
-      "flat_std_sigma": 0.001571
+      "mtf50_cyc_per_lr_px": 0.8786,
+      "flat_immerkaer_sigma": 0.000133,
+      "flat_std_sigma": 0.001598
     },
     "map_default": {
-      "mtf50_cyc_per_lr_px": 0.3832,
-      "flat_immerkaer_sigma": 5.2e-05,
-      "flat_std_sigma": 0.00181
+      "mtf50_cyc_per_lr_px": 0.2153,
+      "flat_immerkaer_sigma": 0.000698,
+      "flat_std_sigma": 0.002478
     }
   }
 }

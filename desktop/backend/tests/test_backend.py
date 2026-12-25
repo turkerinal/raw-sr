@@ -1,4 +1,4 @@
-"""Backend tests. Baseline by the orchestrator; extended by AGENT-A.
+"""Backend tests.
 
 These exercise the real SR core through the HTTP surface using the synthetic
 dev endpoint, so they need no RAW sample files. Pure helpers (ROI overlap,

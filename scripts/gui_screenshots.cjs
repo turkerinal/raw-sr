@@ -12,6 +12,8 @@
  *   RAW_SR_SHOT_DIR=/tmp/raw-sr-demo/hdrplus_0919 RAW_SR_SHOT_OUT=/tmp/shots \
  *     desktop/node_modules/.bin/electron scripts/gui_screenshots.cjs
  *
+ * Set RAW_SR_SHOT_HIDDEN=1 to render without opening a window on the desktop.
+ *
  * Optional: RAW_SR_PYTHON (backend interpreter), RAW_SR_SHOT_ROI="x,y,w,h".
  */
 const path = require('node:path')
@@ -21,6 +23,8 @@ const { app, BrowserWindow, dialog } = require('electron')
 const SHOT_DIR = process.env.RAW_SR_SHOT_DIR
 const OUT_DIR = process.env.RAW_SR_SHOT_OUT || path.join(process.cwd(), 'gui_shots')
 if (!SHOT_DIR) throw new Error('RAW_SR_SHOT_DIR is required')
+const HIDDEN = process.env.RAW_SR_SHOT_HIDDEN === '1'
+if (HIDDEN) BrowserWindow.prototype.show = () => {}
 fs.mkdirSync(OUT_DIR, { recursive: true })
 
 const FRAMES = fs
@@ -67,13 +71,14 @@ async function main() {
       if (!b) return false; b.click(); return true })()`)
   const shot = async (name) => {
     await sleep(900)
-    const img = await wc.capturePage()
+    const img = await wc.capturePage(undefined, { stayHidden: HIDDEN })
     const size = img.getSize()
     fs.writeFileSync(path.join(OUT_DIR, name + '.png'), img.toPNG())
     console.log('[shot]', name, size.width + 'x' + size.height)
   }
 
-  win.setFullScreen(true)
+  if (HIDDEN) win.setContentSize(1920, 1080)
+  else win.setFullScreen(true)
   await sleep(1500)
   console.log('[win] content size', JSON.stringify(win.getContentSize()))
 
@@ -118,6 +123,8 @@ async function main() {
   await clickText('Process')
   await waitFor(`document.body.innerText.includes('Before (reference)')`, 'result', 2400000)
   await sleep(4000)
+  // Say which solver produced the pictures: they are captioned as MAP.
+  console.log('[engine]', await js(`(document.body.innerText.match(/(MAP solver \\(|GPU \\(OpenCL\\)|CPU)[^\\n]*/gi) || []).join(' | ') + ' ' + [...document.querySelectorAll('.warning-banner')].map((e) => e.innerText).join(' | ')`))
   // The result panel sits below the ROI view: scroll it to the top of the screen.
   await js(`(() => { const h = [...document.querySelectorAll('h4')].find(e => e.textContent.includes('Before (reference)'));
     let el = h; while (el && !el.classList.contains('result')) el = el.parentElement;

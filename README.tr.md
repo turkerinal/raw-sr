@@ -13,7 +13,7 @@ Elde çekilmiş RAW serileri için klasik sinyal işleme: alt-piksel hizalama, i
 
 ![HDR+ 0919 2x dürüst 4 panelli karşılaştırma](docs/images/showcase_hdrplus_0919_2x.png)
 
-*`HDR+ 0919_20150910_131720_137` (bina cephesi), **2×** ölçek, 8/8 kare, referans kare `#5`. Dört panel birebir aynı HR ızgarasında (tek kare–MAP kayması tüm karede `0.02 HR px`, eski–yeni varsayılan `0.01 HR px`), aynı doğrusal pozlama ve `gamma = 2.2` ile oluşturulmuştur. Soldan sağa: **(1)** tek referans kare (bikübik), **(2)** tek kare + klasik iyileştirme (adil kıyas tabanı), **(3)** önceki varsayılan (`demosaic_drizzle`) + klasik iyileştirme, **(4)** yeni 2× varsayılanı: seriden ölçülen lens bulanıklığını da çözen ileri-model MAP SR (`fusion="auto"`, `map_mode="wp13"`, ek keskinleştirme yok; `docs/WP13_MAP_REAL.md`, `docs/WP15_MAP_DEFAULT.md`). Alt satır, en yüksek dokulu bölgenin 2× yakınlaştırılmış (nearest-neighbour) alt kırpımıdır. Panjur çizgileri (4)'te belirgin biçimde daha keskin ve kontrastlı ayrışır; önceki MAP sürümündeki düzenli piksel dokusu yoktur. **Dürüst not:** yakınlaştırmada bazı koyu çizgiler komşularından biraz daha koyu görünür (hafif vuru deseni). Kaynak veri: HDR+ Burst Photography Dataset (Hasinoff vd., 2016), CC-BY-SA; bu görsel aynı lisansla paylaşılır.*
+*Elde çekilmiş bir bina cephesi (HDR+ `0919`, 8 kare), **2×** büyütülmüş. Panjur çizgileri, sensörün renk deseninin tek çekimde çözebileceğinden ince; bu yüzden tek karede **(1, 2)** geniş, sahte renkli bantlar (moiré) görünür. Sekiz kare birlikte gerçek çizgileri içerir: drizzle **(3)** onları geri kazanır, raw-sr'nin varsayılan çözücüsü **(4)** ek keskinleştirme olmadan (3)'ten %21 daha yüksek kontrastla ayırır. Sahte renk bantları tek karede `17`, drizzle'da `7`, raw-sr'de `2`'dir (8 bitlik düzey). Tüm paneller aynı piksel ızgarasında (kayma `0,01` px), aynı pozlamada ve `gamma = 2.2` ile gösterilir; alt satır 2× yakınlaştırmadır. **Dürüst not:** çok yakından bakınca (4)'te çizgi kontrastının yaklaşık %5'i kadar zayıf bir dikey dalgalanma kalır; Bayer örneklemesinin kalıntısıdır. Kaynak: HDR+ Burst Photography Dataset (Hasinoff vd., 2016), CC-BY-SA; bu görsel aynı lisansla paylaşılır.*
 
 
 ## Bu proje neden var?
@@ -21,8 +21,6 @@ Elde çekilmiş RAW serileri için klasik sinyal işleme: alt-piksel hizalama, i
 Çoğu "yapay zekâ ile büyütme" aracı, görüntüyü bir sinir ağının başka fotoğraflardan öğrendiği ayrıntıyı **tahmin ederek** keskin gösterir. Sonuç inandırıcı görünebilir, ama eklenen ayrıntı bir tahmindir: fotoğrafladığınız sahnede hiç olmayabilir.
 
 raw-sr bunun tersini yapar. Elde çekilmiş bir RAW serisi, aynı sahnenin birbirinden biraz kaymış gerçek örneklerini içerir; raw-sr bunları alt-piksel doğrulukla hizalar ve ölçülen bu örnekleri en iyi açıklayan yüksek çözünürlüklü görüntüyü **çözer** (Bayer örnekleme, lens bulanıklığı ve gürültü açıkça modellenir). Çıktının her pikseli gerçekten kaydedilmiş veriyle sınırlanır; uydurulmuş ayrıntı yoktur. Proje iddialarını da dürüst tutar: her sonuç tek kareye ve önceki yönteme karşı piksel hizalı gösterilir, ölçümler ve çekinceler yanında yazar.
-
-**Yapay zekâ desteği hakkında.** Bu proje yapay zekâ karşıtı değildir. Yazılımın kendisinde yapay sinir ağı ya da eğitilmiş model yoktur, çünkü amaç tahmine dayalı yeniden oluşturma değil, ölçümden gelen netliktir. *Geliştirme* ise insan yönlendirmesi ve denetimi altında, yapay zekâ kodlama asistanlarının önemli desteğiyle yapılmıştır (literatür taramaları, uygulama, testler, değerlendirme betikleri ve belgeler). Bu README'deki tüm sayılar depodaki betiklerden gelir ve yeniden üretilebilir.
 
 ## Neler yapar
 
@@ -61,7 +59,7 @@ Aşağıdaki görüntüler uygulamanın gerçek ekran görüntüleridir (tam ekr
 
 ![Seri yüklendi: sol sütunda 8 kare, sağda kare önizlemesi](docs/images/gui_loaded.png)
 
-**1. Seri yüklü.** Soldan sağa: kare listesi, süper çözünürlük oranı (varsayılan 2×), uyarılar (“achievable ~1.5×”: 8 karelik seri 2× isteğini tam karşılamaz) ve bölge (ROI) önizlemesi.
+**1. Seri yüklü.** Soldan sağa: kare listesi, süper çözünürlük oranı (varsayılan 2×), uyarılar (8 karelik seri 2× isteğini tam karşılamaz) ve bölge (ROI) önizlemesi.
 
 ![Ayarlar ve ROI paneli: hedef ROI ve arama alanı çizili](docs/images/gui_settings_roi.png)
 
@@ -96,7 +94,7 @@ Aşağıdaki görüntüler uygulamanın gerçek ekran görüntüleridir (tam ekr
 
 ![HDR+ 0382 4x deneysel karşılaştırma](docs/images/showcase_hdrplus_0382_4x.png)
 
-*`HDR+ 0382_20150912_130914_161`, **4× (deneysel)** ölçek. 8–9 karelik kısa serilerde 4× ızgaradaki 16 alt-piksel kutusunun yalnızca 5–7'si dolabildiği için 3× ve 4× deneysel olarak işaretlenmiştir. Kaynak veri: HDR+ Burst Photography Dataset (Hasinoff vd., 2016), CC-BY-SA.*
+*HDR+ `0382`, **4× (deneysel)**. 8–9 karelik kısa seriler 4× ızgaranın 16 alt-piksel konumundan yalnız 5–7'sini doldurur; 3× ve 4× bu yüzden deneysel olarak işaretlidir. Kaynak: HDR+ Burst Photography Dataset (Hasinoff vd., 2016), CC-BY-SA.*
 
 ## Ne kadar çözünürlük kazanıyorum?
 
@@ -108,19 +106,29 @@ Dürüst yanıt: **odak 2× oranındadır.** Elde çekilmiş bir seriden ne kada
 <details>
 <summary><b>Ölçüm tabloları ve sentetik yer-gerçeği sonuçları</b></summary>
 
-### Gerçek Veride Ölçülen Değerler (2×, Piksel Hizalı)
+### Gerçek serilerde ölçülen sonuçlar
 
-`scripts/make_showcase.py` ile ölçülen gerçek kenar MTF50 (döngü / LR piksel) ve düz alan standart sapması (`flat_std`):
+Bir kare birleştirmenin dışında bırakılır, sonra sonuçtan tahmin edilir. Sonuç ne kadar iyiyse hata o kadar küçüktür. Rakam, drizzle'a göre dB cinsinden iyileşmedir (`scripts/eval_precise.py`):
 
-| Seri (2×) | 1: Tek kare (bikübik) | 2: Tek kare + iyileştirme | 3: Eski varsayılan + iyileştirme | 4: Yeni varsayılan (MAP) |
+| Seri | 2× | 3× | 4× |
+|---|---|---|---|
+| HDR+ `0382` (8 kare) | +2,76 | +2,30 | +2,29 |
+| HDR+ `0919` (8 kare) | +1,56 | +2,50 | +2,47 |
+| Pixel 4a (20 kare) | +0,90 | +1,15 | +0,99 |
+| Samsung (14 kare) | +0,15 | −0,02 | −0,04 |
+| own9 (9 kare, hareketli) | −1,71 | – | – |
+
+`own9` daha düşük puan alır, çünkü içinden bir kişi yürür: raw-sr onu referans andaki yerinde tek kez gösterir, ölçüt ise bütün konumların ortalamasını ödüllendirir. O alan çıkarılınca ikisi başa baştır.
+
+**Düz alanlardaki gürültü** (standart sapma, `scripts/make_showcase.py`):
+
+| Seri (2×) | Tek kare | Tek kare + iyileştirme | Drizzle + iyileştirme | raw-sr varsayılanı (MAP) |
 |---|---|---|---|---|
-| **HDR+ `0919`** (8/8 kare) | MTF50 `0.367` · σ `0.00356` | MTF50 `0.682` · σ `0.00426` | MTF50 `0.882` · σ `0.00157` | MTF50 `0.383` · σ `0.00181` |
-| **HDR+ `0382`** (8/8 kare) | MTF50 `0.143` · σ `0.00216` | MTF50 `0.179` · σ `0.00243` | MTF50 `0.112` · σ `0.00105` | MTF50 `0.120` · σ `0.00129` |
-| **Kendi 9 kare** (çatı) | MTF50 `0.051` · σ `0.00263` | MTF50 `0.142` · σ `0.00314` | MTF50 `0.126` · σ `0.00132` | MTF50 `0.052` · σ `0.00131` |
+| HDR+ `0919` | 0,0037 | 0,0044 | 0,0016 | 0,0025 |
+| HDR+ `0382` | 0,0027 | 0,0029 | 0,0021 | 0,0023 |
+| own9 | 0,0026 | 0,0031 | 0,0013 | 0,0013 |
 
-*Not: Bu otomatik kenar MTF50 ölçümü yeni MAP için görselle çelişir: `own9` ve `0919`'da (4) gözle açıkça en keskin panel olduğu hâlde düşük MTF50 alır. Ölçüm, keskinleştirme taşmasını ve örtüşmeyi (0,5'in üstündeki değerler) netlik sayar; bu yüzden burada yalnız kaba bir gösterge olarak verilmiştir. Yeni MAP'in düz alan gürültüsü eski yol + iyileştirmeyle aynı düzeydedir (`own9` `0.00131` / `0.00132`). Netlik kazancının güvenilir ölçüsü bilinen yer-gerçeğidir: sentetik sahnede eski varsayılan + iyileştirmeden lens bulanıklığı σ `0,35 / 0,60 / 0,90` LR px için **+1,0 / +1,4 / +1,9 dB**, MTF50 `0,60 → 0,83`, `0,44 → 0,75`, `0,31 → 0,58` (`docs/WP15_MAP_DEFAULT.md`).*
-
-**Bu rakamları nasıl okumalı (dürüst yorum):** MTF50 tek başına kazancı göstermez. Tek karede ve tek kare + iyileştirmede ölçülen yüksek MTF50 değerleri (ör. `0919` için `0.682`; LR Nyquist sınırı olan `0.5` döngü/piksel üstü) gerçek ayrıntı değildir. Bunlar **örtüşmenin (aliasing)** ve gürültünün keskin kenar gibi ölçülmesinden gelir. Görseldeki asıl fark şudur: tek karede ince yatay çizgiler geniş **moire bantlarına** dönüşür; `raw_sr` SR'de aynı çizgiler düzgün ve tek tek ayrışır, düz alan gürültüsü de yaklaşık 3× düşer. `0382`'de eski yolun iyileştirilmiş SR'si düz SR'den düşük MTF50 verdi (`0.112` < `0.338`, önceki ölçüm); MAP bu sahnede ek keskinleştirme olmadan en ayrıntılı paneldir. 2×'te kazanç kare sayısıyla kendiliğinden büyümez: 20 karelik bir Pixel 4a serisinde ayrık kare (held-out) kazancı 9 kareden yüksek çıkmadı (`+0.64` / `+0.82 dB`). El kayması ve paralaks kaynaklı hizalama hatası, fazla karenin faydasını sınırlar.
+Bu sayfanın önceki sürümünde burada otomatik kenar MTF50 değerleri vardı. Görsellerle çeliştiği için kaldırıldı: moiré'yi ve keskinleştirme halelerini netlik sayıyor, seçtiği kenara göre de çok değişiyor. Fazla kare de kendiliğinden kazanç getirmez: el kayması ve paralaks 2×'teki kazancı sınırlar.
 
 ### Sentetik Yer-Gerçeği (Ground-Truth) Sonuçları — *Yalnız Sentetik Hedef*
 
@@ -129,7 +137,7 @@ Bilinen optik PSF + Bayer mozaik + Poisson/okuma gürültüsü modelinde (ISO 12
 - **Klasik iyileştirme (`raw_sr/core/enhance.py`, WP2):** 2×'te MTF50 **+%66,8** ve sensör yer-gerçeğine göre GT PSNR **+3,61 dB** (`30,22 → 33,83 dB`); 4×'te MTF50 **+%44,8** ve GT PSNR **+3,01 dB** (`30,42 → 33,44 dB`), sıfır düz-alan gürültü artışı.
 - **Doğrudan Bayer CFA çekirdek regresyonu (`fusion="cfa_kr"`, WP1 — deneysel isteğe bağlı):** Sentetik hedefte 2×'te **+3,64 dB** (IBP=1) / **+4,22 dB** (IBP=0) ve 4×'te **+4,14 dB** kazanç sağlar; ancak gerçek veride renk matrisi farkı ve hız nedeniyle henüz varsayılan değildir (`demosaic_drizzle` varsayılan kalır).
 - **İleri-model MAP SR (`fusion="map"`, WP8/WP11/WP12 — ilk sürüm, şimdi `map_mode="legacy"`):** Bayer örnekleme, optik bulanıklık ve kamera renk matrisi tek bir ileri modelde çözülür. Renk-adil son kıyasta (`docs/WP12_FINAL_COMPARISON.md`) sentetik GT'de **+7..+8 dB** (`30,22 → 37,20 dB`), test kartı benzetiminde **+3,5 dB** ve Siemens yıldızı f50 `0,350 → 0,418`; renk-adil gerçek held-out ölçütünde 5 serinin 4'ünde önde (`own9` −0,27 dB). Varsayılan `fusion="auto"`: 2×/3×/4×'te CUDA GPU varsa ve bölge bellek sınırının altındaysa MAP, yoksa `demosaic_drizzle`.
-- **Hassas MAP (`map_mode="precise"`, WP17 — CUDA GPU ile 2×/3×/4×'te varsayılan):** Aşağıdaki çözücüye ileri model üzerinden yeniden hizalama, hareketli ya da örtülen alanların kare bazında elenmesi, derinliğe duyarlı akış ve seri içi çapraz doğrulama ekler. Birleştirmede kullanılmayan gerçek karelerde 2×'te drizzle'dan dört seride **+2,73 / +1,48 / +0,83 / +0,15 dB** iyi, içinden bir kişinin yürüdüğü `own9` serisinde **1,78 dB kötü** puan alır (o alan çıkarılınca drizzle ile başa baş). Daha uzun sürer: 1024 px bölge yaklaşık 40 sn. Ayrıntı ve sınırlar: [`docs/WP17_PRECISION.md`](docs/WP17_PRECISION.md).
+- **Hassas MAP (`map_mode="precise"`, WP17 — CUDA GPU ile 2×/3×/4×'te varsayılan):** Aşağıdaki çözücüye ileri model üzerinden yeniden hizalama, hareketli ya da örtülen alanların kare bazında elenmesi, derinliğe duyarlı akış ve seri içi çapraz doğrulama ekler. Gerçek serilerdeki sonuçlar yukarıdaki tablodadır. Daha uzun sürer: 1024 px bölge yaklaşık 40 sn. Ayrıntı ve sınırlar: [`docs/WP17_PRECISION.md`](docs/WP17_PRECISION.md).
 - **Gerçek lens bulanıklığını çözen MAP (`map_mode="wp13"`, WP13/WP15 — önceki varsayılan):** İlk MAP sürümü ileri modelde yalnız piksel açıklığını içeriyordu; gerçek seride lens bulanıklığı (ölçülen σ `0,4–1,1` LR px) çözülmediği için görüntü yumuşak kalıyordu. Yeni sürüm lens bulanıklığını her kanal için seriden ölçer (tek referans kare ve birleşik görüntü kestirimlerinden küçüğü; yeterli kenar yoksa `0,35`), Poisson-Gauss gürültü modeli, L-BFGS çözücü, Huber-TV, renk ve Nyquist önselleriyle çözer; kareler arası uyumsuzluk (paralaks, parlak yansıma) olan yerlerde taşmayı yerel bir sınırla bastırır. Sentetik sahnede eski varsayılan + iyileştirmeden **+1,0 / +1,4 / +1,9 dB** (lens σ `0,35 / 0,60 / 0,90`); dört yayımlanabilir gerçek seride renk kayması `< %1`, kenar taşması eski yol + iyileştirmenin en fazla `1,3×`'ü, düz alan gürültüsü daha düşük. Önceki sürüm `map_mode="legacy"` ile seçilebilir. GPU'suz makinede `fusion="auto"` yine `demosaic_drizzle` kullanır (CPU'da MAP yaklaşık 13 dakika sürer). Klasik SR yöntemleri taraması ve isteğe bağlı PnP çözücü: `docs/WP14_RESEARCH.md`, `docs/WP14_PNP_SR.md`.
 - **MAP çıktısına ek keskinleştirme uygulanmaz:** MAP bulanıklığı zaten geri çözer; WP2 keskinleştirmesi üstüne binince sentetik GT `37,20 → 30,23 dB` düşer (güç 0,05'te bile `32,9 dB`). Masaüstü arka ucunun "enhanced" dışa aktarması MAP ana karesinde varsayılan olarak hiçbir şey değiştirmez; açık `enhance_strength` verilirse uygulanır.
 

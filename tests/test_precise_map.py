@@ -164,9 +164,56 @@ def test_pose_follows_the_ground_not_the_drifting_clouds():
     assert P.dominant_pose(ref, mov, true, NOISE, RGGB) is true            # nothing to win
 
 
+def _louvres(shift, n=256, period=2.13, slope=0.012):
+    """Lines finer than the sensor resolves, box-sampled: pure moire."""
+    y, x = np.mgrid[0:n, 0:n * 1.0]
+    sub = [(y + o + shift + slope * x) for o in np.linspace(-0.45, 0.45, 10)]
+    g = 0.4 + 0.25 * np.mean([np.sin(2 * np.pi * q / period) for q in sub], axis=0)
+    return (g + np.random.default_rng(int(shift * 10)).normal(0, 2e-3, g.shape)).astype(np.float32)
+
+
+def test_moire_is_not_mistaken_for_motion(monkeypatch):
+    # The moire of louvres drifts between frames; taking that for depth threw
+    # the other frames away exactly where they add resolution (false colours).
+    ys = [_louvres(s) for s in (0.0, 0.4, 0.9, 1.3)]
+    Ws = [np.array([[1, 0, 0], [0, 1, -s], [0, 0, 1.0]]) for s in (0.0, 0.4, 0.9, 1.3)]
+
+    def area():
+        return max(P.depth_flow(ys[0], y, W, NOISE, RGGB, ys[0].shape)[1].mean()
+                   for y, W in zip(ys[1:], Ws[1:]))
+    weights, _ = P.motion_weights(ys, Ws, 0, NOISE, RGGB, ys[0].shape)
+    assert area() < 0.02
+    assert min(w[20:-20, 20:-20].mean() for w in weights) > 0.95
+    monkeypatch.setattr(P, "_ALIAS_GAIN", 0.0)
+    assert area() > 0.5                                      # the scene is a real trap
+
+
 # --------------------------------------------------------------------------- #
 # Solver
 # --------------------------------------------------------------------------- #
+
+@pytest.mark.parametrize("ratio", [2.0, 3.0, 4.0])
+def test_blind_filter_passes_only_the_pixel_period(ratio):
+    f = M._blind_filter(ratio)
+    k = np.arange(len(f)) - len(f) // 2
+    gain = lambda period: abs(float((f * np.cos(2 * np.pi * k / period)).sum()))   # noqa: E731
+    assert abs(gain(ratio) - 1.0) < 1e-5 and abs(float(f.sum())) < 1e-6
+    assert gain(2 * ratio) < 0.01                            # what one frame resolves
+    assert gain(1.5 * ratio) < 0.12                          # what the burst adds
+
+
+def test_no_mesh_at_the_period_no_pixel_can_see():
+    # Cross-validation cannot notice this pattern, so weak smoothing let it grow.
+    frames, _ = _burst(size=96)
+    f = M._blind_filter(2.0)
+
+    def mesh(weight):
+        r = SuperResolution(ratio=2.0, fusion="map", use_gpu=False, blur_threshold_ratio=0.0,
+                            map_kwargs=dict(precise_kwargs=dict(blind_weight=weight, cross_validate=False),
+                                            luma_weight=0.02)).run(frames, reference_index=0)
+        g = r.hr[24:-24, 24:-24, 1]
+        return float(cv2.sepFilter2D(g, -1, f, np.ones(1, np.float32)).std())
+    assert mesh(0.2) < 0.55 * mesh(0.0)
 
 def _burst(n=6, noise=0.003, size=160):
     rng = np.random.default_rng(6)
