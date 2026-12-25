@@ -229,6 +229,9 @@ class RawFrame:
     meta: dict = field(default_factory=dict)
     mosaic: Optional[np.ndarray] = None   # (H, W) float32 calibrated Bayer CFA
     pattern: Optional[np.ndarray] = None  # (2, 2) int8 Bayer pattern (0=R,1=G,2=B,3=G)
+    # (H, W) bool, sites at the sensor's white level: they only bound the scene
+    # from below. None = nothing clipped.
+    saturated: Optional[np.ndarray] = None
 
 
 @dataclass
@@ -272,6 +275,27 @@ class SRResult:
 # --------------------------------------------------------------------------- #
 # Loading
 # --------------------------------------------------------------------------- #
+
+def orient_mosaic(mosaic: np.ndarray, pattern: np.ndarray, flip: int
+                  ) -> Tuple[np.ndarray, np.ndarray]:
+    """Turn a sensor-order Bayer mosaic the way LibRaw turns its RGB output.
+
+    ``raw.postprocess`` applies the EXIF orientation (``raw.sizes.flip``) and
+    ``raw_image_visible`` does not. ``flip`` is LibRaw's bit field: 4 transpose,
+    2 reverse rows, 1 reverse columns (3 = 180 deg, 5 = 90 CCW, 6 = 90 CW).
+    Returns the (view of the) turned mosaic and its 2x2 pattern.
+    """
+    h, w = mosaic.shape
+    rows, cols = [0, 1], [0, 1]
+    if flip & 2:
+        mosaic, rows = mosaic[::-1], [(h - 1) % 2, (h - 2) % 2]
+    if flip & 1:
+        mosaic, cols = mosaic[:, ::-1], [(w - 1) % 2, (w - 2) % 2]
+    pattern = np.asarray(pattern)[np.ix_(rows, cols)]
+    if flip & 4:
+        mosaic, pattern = mosaic.T, pattern.T
+    return mosaic, pattern.copy()
+
 
 def load_raw_linear(path: str, roi: Optional[Tuple[int, int, int, int]] = None,
                     demosaic_algorithm=None) -> RawFrame:
@@ -317,6 +341,9 @@ def load_raw_linear(path: str, roi: Optional[Tuple[int, int, int, int]] = None,
         raw_pat = getattr(raw, "raw_pattern", None)
         pat = np.asarray(raw_pat, dtype=np.int8).copy() if raw_pat is not None else None
         raw_mos = None
+        saturated = None
+        if vis is not None and vis.ndim == 2 and pat is not None and pat.shape == (2, 2):
+            vis, pat = orient_mosaic(vis, pat, int(raw.sizes.flip))
         if vis is not None and pat is not None and pat.shape == (2, 2) and vis.shape == rgb16.shape[:2]:
             if roi is not None:
                 rx, ry, rw, rh = roi
@@ -328,6 +355,9 @@ def load_raw_linear(path: str, roi: Optional[Tuple[int, int, int, int]] = None,
             black = np.asarray(raw.black_level_per_channel, dtype=np.float32)
             white = float(raw.white_level)
             wb = np.asarray(raw.camera_whitebalance[:3], dtype=np.float32)
+            clipped = raw_mos >= 0.995 * white
+            if clipped.any():
+                saturated = clipped
             for r_i in range(2):
                 for c_i in range(2):
                     ci = int(pat[r_i, c_i])
@@ -378,7 +408,7 @@ def load_raw_linear(path: str, roi: Optional[Tuple[int, int, int, int]] = None,
     green = rgb[:, :, 1].copy()
     name = path.rsplit("/", 1)[-1]
     return RawFrame(name=name, rgb=rgb, green=green, meta=meta,
-                    mosaic=raw_mos, pattern=pat)
+                    mosaic=raw_mos, pattern=pat, saturated=saturated)
 
 
 # --------------------------------------------------------------------------- #
@@ -2734,6 +2764,7 @@ _GHOST_GATE_POP_MULT = 3.0
 _GHOST_GATE_POP_SHARE_MIN = 0.02
 _GHOST_GATE_POP_COMPACT = 0.85
 _GHOST_GATE_POP_EXTENT = 0.55
+_GHOST_GATE_POP_LARGE = 0.25
 
 # Detector D3 (see _ghost_gate_spread): gain-normalized inter-frame spread
 # divided by the scene's 5-95 percentile contrast, *corroborated* by spatial
@@ -2814,6 +2845,9 @@ _GHOST_GATE_MIN_COVERAGE = 0.6
 # So 2.0 px sits ~2x above the worst median that must stay OFF and 1.66x below
 # the weakest that must fire. With 8 frames one outlier cannot move the median.
 _GHOST_GATE_RESIDUAL_MAX = 2.0
+# A "residual" of tens of pixels after registration is phase correlation
+# finding nothing to hold on to (blank sky: 84 px), not a measurement.
+_GHOST_GATE_RESIDUAL_JUNK = 32.0
 
 
 def _ghost_gate_residual_moving(residuals: Sequence[float]) -> dict:
@@ -2826,7 +2860,7 @@ def _ghost_gate_residual_moving(residuals: Sequence[float]) -> dict:
     evidence is.
     """
     r = np.asarray([float(v) for v in residuals], dtype=np.float64)
-    r = r[np.isfinite(r)]
+    r = r[np.isfinite(r) & (r < _GHOST_GATE_RESIDUAL_JUNK)]
     if r.size == 0:
         return {"moving": False, "median": 0.0, "mean": 0.0,
                 "frac_above": 0.0, "n": 0}
@@ -2932,7 +2966,11 @@ def _ghost_gate_population_at(Sg: np.ndarray, V: np.ndarray, ref: np.ndarray,
     # static real crop whose mask was 0.31 of the frame in scattered specks
     # (compact 0.34, bbox fill 0.20): a large *population* is not evidence of a
     # moving *object*.
-    blob = compact >= _GHOST_GATE_POP_COMPACT and extent >= _GHOST_GATE_POP_EXTENT
+    # Once registration locks exactly onto the near layer, what disagrees is the
+    # *ring* around it: a single piece, but one that half-fills its box.
+    blob = compact >= _GHOST_GATE_POP_COMPACT and (
+        extent >= _GHOST_GATE_POP_EXTENT
+        or (Sg.shape[0] > 2 and share >= _GHOST_GATE_POP_LARGE))
     moving = bool(share >= _GHOST_GATE_POP_SHARE_MIN and blob)
     return {"moving": moving, "share": share, "compact": compact,
             "extent": extent, "floor": floor, "coverage": float(cov.mean())}
@@ -4476,6 +4514,14 @@ def estimate_hr_peak_bytes(hr_pixels: int,
     return int(hr_pixels) * bpp
 
 
+# Below this ZNCC the robust registrar's result is checked against ECC's
+# (well-registered real frames score 0.92-0.99).
+_ROBUST_RECHECK_SCORE = 0.7
+# Neither lock is convincing below this ZNCC (aliased content scores 0.1-0.35,
+# scenes with a large moving subject 0.5-0.7).
+_ROBUST_DOUBT_SCORE = 0.4
+_ROBUST_RECHECK_TIE = 1.6
+
 # fusion='auto' host-RAM guard for MAP: HR pixels x frames (3072^2 x 9, measured safe < 3 GB).
 _AUTO_MAP_MAX_HR_PX_FRAMES = 3072 * 3072 * 9
 
@@ -4527,8 +4573,9 @@ class SuperResolution:
                  local_robust: bool = True,
                  use_gpu: Optional[bool] = None,
                  reg_refine: int = 0,
-                 map_mode: str = "wp13",
-                 map_kwargs: Optional[Dict[str, Any]] = None):
+                 map_mode: str = "precise",
+                 map_kwargs: Optional[Dict[str, Any]] = None,
+                 registration_engine: str = "robust"):
         """Args:
             ratio: HR/LR scale factor.
             blur_threshold_ratio: drop frames whose Laplacian-variance sharpness
@@ -4810,10 +4857,20 @@ class SuperResolution:
         if reg_refine_i < 0:
             raise ValueError(f"reg_refine must be >= 0, got {reg_refine!r}")
         self.reg_refine = reg_refine_i
-        if map_mode not in ("legacy", "wp13"):
-            raise ValueError(f"map_mode must be 'legacy' or 'wp13', got {map_mode!r}")
+        if map_mode not in ("legacy", "wp13", "precise"):
+            raise ValueError("map_mode must be 'legacy', 'wp13' or 'precise', "
+                             f"got {map_mode!r}")
         self.map_mode = str(map_mode)
         self.map_kwargs = dict(map_kwargs) if map_kwargs else {}
+        # 'robust': feature match + RANSAC start, outlier-weighted pixel fit
+        # (robust_register.py; CUDA when available). 'ecc': the former OpenCV
+        # ECC fit, still used when registration_robust asks for its variants,
+        # on frames too small for features, and if the robust path fails.
+        if registration_engine not in ("robust", "ecc"):
+            raise ValueError("registration_engine must be 'robust' or 'ecc', "
+                             f"got {registration_engine!r}")
+        self.registration_engine = str(registration_engine)
+        self.registration_engine_used = "ecc"
         # Set by run(): whether OpenCL actually executed the routed ops.
         self.opencl_active = False
 
@@ -4883,14 +4940,16 @@ class SuperResolution:
 
         MAP (WP8/WP11) won the colour-fair comparison (WP12: synthetic GT
         +7..+8 dB, simulated chart +3.5 dB, colour-fair held-out ahead on 4 of
-        5 real bursts) and is the 2x default when a CUDA GPU is usable; on CPU
-        it is slower, so auto keeps demosaic_drizzle there. 3x/4x stay on
-        demosaic_drizzle (experimental ratios).
+        5 real bursts) and is the default when a CUDA GPU is usable; on CPU
+        it is slower, so auto keeps demosaic_drizzle there. With the precise
+        solver this also holds at 3x and 4x (WP17: held-out +1.0..+2.6 dB on
+        3 of 4 real bursts, unchanged on the fourth); fractional ratios are
+        not measured and stay on demosaic_drizzle.
         """
         if self.fusion_requested != "auto":
             return self.fusion_requested, "explicit"
-        if abs(float(self.ratio) - 2.0) > 1e-6:
-            return "demosaic_drizzle", "auto: map is the default only at 2x"
+        if min(abs(float(self.ratio) - r) for r in (2, 3, 4)) > 1e-6:
+            return "demosaic_drizzle", "auto: map is the default only at 2x, 3x and 4x"
         if not all(getattr(f, "mosaic", None) is not None
                    and getattr(f, "pattern", None) is not None for f in frames):
             return "demosaic_drizzle", "auto: frames carry no Bayer mosaic"
@@ -4910,7 +4969,7 @@ class SuperResolution:
                 return "demosaic_drizzle", "auto: no CUDA GPU"
         except Exception:  # pragma: no cover - import/driver failure
             return "demosaic_drizzle", "auto: GPU backend unavailable"
-        return "map", "auto: 2x with CUDA GPU"
+        return "map", f"auto: {float(self.ratio):g}x with CUDA GPU"
 
     def run(self, frames: Sequence[RawFrame],
             reference_index: Optional[int] = None) -> SRResult:
@@ -5020,6 +5079,88 @@ class SuperResolution:
                 except cv2.error:
                     pass
 
+    def _register_robust(self, anchor_green: np.ndarray, frames: Sequence[RawFrame],
+                         candidates: Sequence[int], reference_index: int
+                         ) -> List[Tuple]:
+        """Same rows as :func:`_register_frame`, from the robust registrar."""
+        from concurrent.futures import ThreadPoolExecutor
+        from .gpu import gpu_available, gpu_fits_vram
+        from .robust_register import register_burst
+
+        ref = frames[reference_index].green
+        # two pyramids with gradients plus the 10-row Jacobian of one frame
+        gpu = (self.use_gpu is not False and gpu_available()
+               and gpu_fits_vram(ref.size * 4 * 48))
+        others = [i for i in candidates if i != reference_index]
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            shifts = dict(zip(candidates, ex.map(
+                lambda i: estimate_translation(anchor_green, frames[i].green), candidates)))
+            seeds = list(ex.map(
+                lambda i: estimate_translation(ref, frames[i].green), others))
+            seeds = [(-dx, -dy) for dx, dy in seeds]
+            Ws = dict(zip(others, register_burst(
+                ref, [frames[i].green for i in others], seeds, gpu)))
+
+        def row(i):
+            dx, dy = shifts[i]
+            if i == reference_index:
+                return dx, dy, np.eye(3, dtype=np.float64), 1.0, 0.0
+            mov, W = frames[i].green, Ws[i]
+            rendered = _render_in_ref_frame(ref, mov, W)
+            return (dx, dy, W,
+                    _alignment_score(ref, mov, W, rendered=rendered),
+                    _alignment_residual_px(ref, mov, W, rendered=rendered))
+        # One at a time: OpenCV splits its sums differently in a busy thread pool,
+        # which changed the last digits of the reported residuals from run to run.
+        rows = [row(i) for i in candidates]
+        # A low correlation means the lock may be wrong (hardly any structure,
+        # or only aliased structure) or that something large moves. The robust
+        # misfit tells them apart: with a moving subject it is far lower for
+        # the right pose; where it cannot decide, ECC's more cautious lock
+        # (which the acceptance gate can judge) is the better choice.
+        low = [j for j, i in enumerate(candidates)
+               if i != reference_index and rows[j][3] < _ROBUST_RECHECK_SCORE]
+        if low:
+            from .robust_register import PixelRefiner
+            judge = PixelRefiner(ref, gpu)
+            for j in low:
+                mov = frames[candidates[j]].green
+                alt = _register_frame(anchor_green, ref, mov, False,
+                                      self.registration, self.ecc_scale, False)
+                pyr = judge.pyramid(mov)
+                tie = _ROBUST_RECHECK_TIE if rows[j][3] < _ROBUST_DOUBT_SCORE else 1.0
+                if judge.cost(pyr, alt[2]) <= tie * judge.cost(pyr, rows[j][2]):
+                    rows[j] = alt
+        self.registration_engine_used = "robust_cupy" if gpu else "robust_cpu"
+        return rows
+
+    def _run_map(self, init_hr: np.ndarray, kept: Sequence[RawFrame],
+                 transforms: Sequence, weights: np.ndarray, ref_pos: int
+                 ) -> Tuple[np.ndarray, List[np.ndarray], dict]:
+        """MAP solve from ``init_hr``; returns (hr, transforms, metrics).
+
+        ``precise`` mode also refines the registration, so the transforms that
+        come back are the ones the returned image was built with.
+        """
+        from .map_sr import estimate_colour_matrix, map_super_resolution
+        ref = kept[ref_pos]
+        C, C_info = estimate_colour_matrix(ref.rgb, ref.mosaic, ref.pattern)
+        kw = dict(self.map_kwargs)
+        kw.setdefault("ref_rgb", ref.rgb)
+        # auto picked MAP because a GPU is there; without it the drizzle path
+        # is the better choice, not a CPU MAP that takes ~10x longer.
+        kw.setdefault("require_gpu", self.fusion_requested == "auto")
+        if self.map_mode == "precise":
+            kw.setdefault("sat_masks", [f.saturated for f in kept])
+        res = map_super_resolution(
+            init_hr, [f.mosaic for f in kept], transforms, self.ratio, ref.pattern,
+            weights=np.asarray(weights).tolist(), colour_matrix=C, ref_index=ref_pos,
+            use_gpu=self.use_gpu, mode=self.map_mode, **kw)
+        metrics = dict(res.metrics)
+        metrics["colour_cond"] = C_info.get("cond", 1.0)
+        metrics["colour_fallback"] = bool(C_info.get("fallback", False))
+        return res.hr, list(getattr(res, "transforms", None) or transforms), metrics
+
     def _run_inner(self, frames: Sequence[RawFrame],
                    reference_index: Optional[int],
                    ocl_active: bool,
@@ -5093,6 +5234,7 @@ class SuperResolution:
                             mosaic=(None if fr.mosaic is None
                                     else np.clip(fr.mosaic * sc32, 0.0, 1.0)),
                             pattern=fr.pattern,
+                            saturated=fr.saturated,
                         )
         frames = norm_frames
 
@@ -5114,12 +5256,22 @@ class SuperResolution:
         #     bit-identical across thread counts, see the parallel-registration
         #     notes).
         regs: Optional[List[Tuple]] = None
-        workers = self._registration_workers(len(candidates), ref_green.shape)
+        self.registration_engine_used = "ecc"
+        if (self.registration_engine == "robust" and self.registration == "homography"
+                and not self.registration_robust and len(candidates) > 1
+                and min(ref_green.shape[:2]) >= 128):
+            try:
+                regs = self._register_robust(anchor_green, frames, candidates,
+                                             reference_index)
+            except Exception as exc:
+                warnings.warn(f"robust registration failed ({type(exc).__name__}: {exc}); "
+                              "using ECC", RuntimeWarning, stacklevel=2)
+        workers = 1 if regs is not None else self._registration_workers(len(candidates), ref_green.shape)
         # The reference frame's gradient mask is the same for every frame; it
         # was recomputed (full-frame Sobel + dilate) once per frame before.
         ref_mask = (gradient_mask(ref_green)
                     if self.registration_robust else None)
-        if workers >= 2:
+        if regs is None and workers >= 2:
             store: Optional[_SharedRegFrames] = None
             try:
                 # One shared block instead of 3 full frames pickled per task
@@ -5379,6 +5531,11 @@ class SuperResolution:
                 and self.drizzle_splat == "bilinear"
                 and _resolve_gpu(self.use_gpu, "drizzle", _hr_px)
             )
+            if self.fusion == "map" and self.use_gpu_scatter is None:
+                # The OpenCL deposit sums floats in thread order. As the start
+                # image of MAP it would make every run differ in the last bits;
+                # the CUDA and CPU deposits are exact.
+                scatter_gpu = False
             hr, coverage = drizzle(kept, transforms, self.ratio, weights.tolist(),
                                    interp=self.drizzle_interp,
                                    post_sigma=self.drizzle_post_sigma,
@@ -5411,31 +5568,9 @@ class SuperResolution:
                             "Bayer mosaic and pattern (loaded via load_raw_linear or "
                             "provided on RawFrame)"
                         )
-                    from .map_sr import estimate_colour_matrix, map_super_resolution
-                    ref_pos = kept_indices.index(reference_index)
-                    _map_C, _map_C_info = estimate_colour_matrix(
-                        kept[ref_pos].rgb, kept[ref_pos].mosaic, kept[ref_pos].pattern
-                    )
-                    _mkw = dict(self.map_kwargs)
-                    _mkw.setdefault("ref_rgb", kept[ref_pos].rgb)
-                    map_res = map_super_resolution(
-                        hr,
-                        [f.mosaic for f in kept],
-                        transforms,
-                        self.ratio,
-                        kept[ref_pos].pattern,
-                        weights=weights.tolist(),
-                        colour_matrix=_map_C,
-                        ref_index=ref_pos,
-                        use_gpu=self.use_gpu,
-                        mode=self.map_mode,
-                        **_mkw,
-                    )
-                    hr = map_res.hr
-                    _cfa_metrics = dict(map_res.metrics)
-                    _cfa_metrics["colour_cond"] = _map_C_info.get("cond", 1.0)
-                    _cfa_metrics["colour_fallback"] = bool(_map_C_info.get("fallback", False))
-                    _engine_out["scatter"] = f"map_{map_res.metrics.get('engine', 'cpu')}"
+                    hr, transforms, _cfa_metrics = self._run_map(
+                        hr, kept, transforms, weights, kept_indices.index(reference_index))
+                    _engine_out["scatter"] = f"map_{_cfa_metrics.get('engine', 'cpu')}"
                 except Exception as _map_exc:
                     if self.fusion_requested != "auto":
                         raise
@@ -5443,7 +5578,7 @@ class SuperResolution:
                     # continue on the default path (IBP below runs for it).
                     self.fusion = "demosaic_drizzle"
                     self.fusion_reason = (
-                        f"auto: map failed ({type(_map_exc).__name__}), fell back")
+                        f"auto: map failed ({type(_map_exc).__name__}: {_map_exc}), fell back"[:300])
                     _cfa_metrics = {}
 
         _reg_refine_metrics: dict = {"reg_refine_iters": 0}
@@ -5489,6 +5624,7 @@ class SuperResolution:
                             mosaic=(None if _fr.mosaic is None
                                     else np.clip((_fr.mosaic - _o32) * _inv_g, 0.0, 1.0)),
                             pattern=_fr.pattern,
+                            saturated=_fr.saturated,
                         )
                 kept = _rr_kept
 
@@ -5561,30 +5697,18 @@ class SuperResolution:
                         use_cupy=_cupy_drizzle,
                     )
                     if self.fusion == "map":
-                        from .map_sr import estimate_colour_matrix, map_super_resolution
-                        _map_C_rr, _map_C_rr_info = estimate_colour_matrix(
-                            kept[_ref_pos_rr].rgb, kept[_ref_pos_rr].mosaic, kept[_ref_pos_rr].pattern
-                        )
-                        _mkw_rr = dict(self.map_kwargs)
-                        _mkw_rr.setdefault("ref_rgb", kept[_ref_pos_rr].rgb)
-                        map_res = map_super_resolution(
-                            hr,
-                            [f.mosaic for f in kept],
-                            transforms,
-                            self.ratio,
-                            kept[_ref_pos_rr].pattern,
-                            weights=weights.tolist(),
-                            colour_matrix=_map_C_rr,
-                            ref_index=_ref_pos_rr,
-                            use_gpu=self.use_gpu,
-                            mode=self.map_mode,
-                            **_mkw_rr,
-                        )
-                        hr = map_res.hr
-                        _cfa_metrics = dict(map_res.metrics)
-                        _cfa_metrics["colour_cond"] = _map_C_rr_info.get("cond", 1.0)
-                        _cfa_metrics["colour_fallback"] = bool(_map_C_rr_info.get("fallback", False))
-                        _engine_out["scatter"] = f"map_{map_res.metrics.get('engine', 'cpu')}"
+                        try:
+                            hr, transforms, _cfa_metrics = self._run_map(
+                                hr, kept, transforms, weights, _ref_pos_rr)
+                            _engine_out["scatter"] = f"map_{_cfa_metrics.get('engine', 'cpu')}"
+                        except Exception as _map_exc:
+                            if self.fusion_requested != "auto":
+                                raise
+                            self.fusion = "demosaic_drizzle"
+                            self.fusion_reason = (
+                                f"auto: map failed ({type(_map_exc).__name__}: {_map_exc}), "
+                                "fell back"[:300])
+                            _cfa_metrics = {}
                 if _rr_max_delta < 0.005:
                     break
 
@@ -5666,6 +5790,7 @@ class SuperResolution:
             "ghost_energy_norm": _ge["ghost_energy_norm"],
             "interframe_std": _ge["interframe_std"],
             "registration": self.registration,
+            "registration_engine": self.registration_engine_used,
             # IBP configuration actually used. ``ibp_iterations`` changed
             # default 3 -> 1 (fix/heldout2), so every archived result must be
             # read with this key: a UI/desktop run that pins nothing uses the
@@ -5772,8 +5897,10 @@ class SuperResolution:
             "gpu_ibp": _ibp_engine_out.get("ibp") == "cupy",
             "gpu_stages": [
                 s for s, on in (
+                    ("registration", self.registration_engine_used == "robust_cupy"),
                     ("drizzle", scatter_engine == "cupy"),
                     ("ibp", _ibp_engine_out.get("ibp") == "cupy"),
+                    ("map", scatter_engine == "map_cupy"),
                 ) if on
             ],
             "fusion": self.fusion,

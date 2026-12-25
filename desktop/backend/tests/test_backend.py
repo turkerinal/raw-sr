@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from desktop.backend import session
 from desktop.backend.server import app, manager
 
-client = TestClient(app)
+client = TestClient(app, base_url='http://127.0.0.1')
 
 
 # --------------------------------------------------------------------------- #
@@ -1765,3 +1765,67 @@ def test_enhanced_export_default_master_runs(tmp_path):
                                          'output_path': str(tmp_path / 'e.png')})
     assert r.status_code == 200, r.text
     assert 'enhance_note' not in r.json()
+
+
+# --------------------------------------------------------------------------- #
+# Access control
+# --------------------------------------------------------------------------- #
+
+def test_foreign_pages_cannot_reach_the_api():
+    for origin in ('https://evil.example', 'null', 'http://localhost.evil.example',
+                   'http://127.0.0.1.evil.example:80'):
+        r = client.post('/api/session/files', json={'paths': []}, headers={'Origin': origin})
+        assert r.status_code == 403, origin
+    assert client.get('/api/health', headers={'Host': 'evil.example'}).status_code == 403
+    pre = client.options('/api/export', headers={
+        'Origin': 'https://evil.example', 'Access-Control-Request-Method': 'POST'})
+    assert 'access-control-allow-origin' not in pre.headers
+    ok = client.get('/api/health', headers={'Origin': 'http://localhost:5173'})
+    assert ok.status_code == 200
+    assert ok.headers['access-control-allow-origin'] == 'http://localhost:5173'
+
+
+def test_token_is_required_when_the_shell_sets_one(monkeypatch):
+    monkeypatch.setenv('RAW_SR_API_TOKEN', 's3cret')
+    assert client.get('/api/health').status_code == 200
+    assert client.get('/api/capabilities').status_code == 403
+    assert client.get('/api/capabilities', headers={'X-Raw-SR-Token': 'nope'}).status_code == 403
+    r = client.get('/api/capabilities', headers={'X-Raw-SR-Token': 's3cret', 'Origin': 'null'})
+    assert r.status_code == 200
+    assert r.headers['access-control-allow-origin'] == 'null'
+    pre = client.options('/api/export', headers={
+        'Origin': 'null', 'Access-Control-Request-Method': 'POST',
+        'Access-Control-Request-Headers': 'content-type,x-raw-sr-token'})
+    assert pre.status_code == 200
+
+
+def test_network_bind_needs_a_token():
+    import sys
+    env = {k: v for k, v in os.environ.items() if k != 'RAW_SR_API_TOKEN'}
+    r = subprocess.run([sys.executable, '-m', 'desktop.backend.server', '--host', '0.0.0.0'],
+                       capture_output=True, text=True, timeout=60, env=env)
+    assert r.returncode == 2 and 'RAW_SR_API_TOKEN' in r.stderr
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='relies on POSIX re-parenting')
+def test_backend_stops_when_the_shell_is_killed():
+    import signal
+    import sys
+    code = ("import subprocess, sys, os, time\n"
+            "p = subprocess.Popen([sys.executable, '-c', "
+            "'from desktop.backend import server as s; import time; "
+            "s._exit_with_parent(); print(1, flush=True); time.sleep(60)'])\n"
+            "print(p.pid, flush=True); time.sleep(60)")
+    shell = subprocess.Popen([sys.executable, '-c', code], stdout=subprocess.PIPE, text=True)
+    lines = [shell.stdout.readline(), shell.stdout.readline()]     # pid and "ready", any order
+    child = max(int(v) for v in lines)
+    os.kill(shell.pid, signal.SIGKILL)
+    shell.wait()
+    for _ in range(80):
+        try:
+            os.kill(child, 0)
+        except ProcessLookupError:
+            return
+        time.sleep(0.1)
+    os.kill(child, signal.SIGKILL)
+    pytest.fail('backend outlived its shell')

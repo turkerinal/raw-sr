@@ -169,7 +169,7 @@ def test_auto_cpu_stays_drizzle_and_legacy_selectable():
     mos = np.full((32, 32), 0.3, dtype=np.float32)
     frames = [RawFrame(f"f{i}", img, img[..., 1].copy(), mosaic=mos, pattern="BGGR") for i in range(3)]
     sr_cpu = SuperResolution(ratio=2.0, fusion="auto", use_gpu=False)
-    assert sr_cpu.map_mode == "wp13"
+    assert sr_cpu.map_mode == "precise"
     fusion, reason = sr_cpu._resolve_fusion(frames)
     assert fusion == "demosaic_drizzle"
     assert "GPU" in reason

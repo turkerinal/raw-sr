@@ -48,8 +48,13 @@ def test_auto_respects_use_gpu_false(with_gpu):
     assert f == "demosaic_drizzle"
 
 
-@pytest.mark.parametrize("ratio", [1.5, 3.0, 4.0])
-def test_auto_keeps_default_off_2x(with_gpu, ratio):
+@pytest.mark.parametrize("ratio", [2.0, 3.0, 4.0])
+def test_auto_uses_map_at_whole_ratios(with_gpu, ratio):
+    assert SuperResolution(ratio=ratio)._resolve_fusion(_frames())[0] == "map"
+
+
+@pytest.mark.parametrize("ratio", [1.5, 2.5])
+def test_auto_keeps_drizzle_at_fractional_ratios(with_gpu, ratio):
     assert SuperResolution(ratio=ratio)._resolve_fusion(_frames())[0] == "demosaic_drizzle"
 
 

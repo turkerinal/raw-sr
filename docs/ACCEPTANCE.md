@@ -145,7 +145,38 @@ own criterion, not the SPEC's.
 
 ---
 
-## 3. Measured verdict on `master` (2026-11-22, `ec7cb6b`)
+## 3. Measured verdict on the current default (WP17, 2026-12-25)
+
+`--fusion auto` is the script's default now, so it measures what users get: MAP
+on a CUDA GPU. Earlier tables measured drizzle. Same burst, 9 frames,
+`--roi-size 512 --heldout-sweep`. MAP inverts the lens blur, so the held-out
+prediction puts the blur that run measured back in (`heldout_lens_sigma_lr`);
+drizzle is predicted as before. The thresholds are unchanged.
+
+| ID | MAP 2x | MAP 3x | MAP 4x | drizzle 2x | MAP 2x, region 1906,1496 |
+|---|---|---|---|---|---|
+| S1 flat SNR (N/A) | +0.38 dB | +0.05 dB | -0.43 dB | +2.74 dB | +3.75 dB |
+| S2 min HF vs any frame | **FAIL -2.32** | **FAIL -0.44** | **FAIL -1.70** | PASS +2.60 | PASS +3.58 |
+| S3 time | PASS 13.7 s | PASS 21.7 s | PASS 34.1 s | PASS 6.5 s | PASS 12.3 s |
+| S4-S8 | PASS | PASS | PASS | PASS | PASS |
+| P1 held-out min (mean) | **FAIL -1.23 (-0.47)** | **FAIL -1.37 (-0.64)** | **FAIL -1.40 (-0.70)** | **FAIL -0.04 (-0.02)** | **FAIL -3.19 (-1.24)** |
+
+**Verdict: FAIL** in every column. What is known about the reasons:
+
+- P1: both regions contain moving things (drifting clouds and a tree; a walking
+  person), which MAP shows once, at the reference frame's moment. Scored
+  separately against drizzle, the static ground is level and the clouds are
+  better once their drift is removed (`docs/WP17_PRECISION.md`). P1 has no such
+  separation, and this burst has no region where MAP shows a clear gain.
+- S1 and S2 in the default region: the measured flat block lies in the cloudy
+  sky, where frames disagree and little is averaged. S2 also counts a single
+  frame's noise as high-frequency content. How much of the shortfall is this
+  and how much is lost detail was not separated.
+
+The gains of MAP over drizzle were measured on other bursts (HDR+, Pixel 4a);
+an acceptance burst without motion is needed to decide P1 and S2 properly.
+
+### Previous verdict on `master` (2026-11-22, `ec7cb6b`, drizzle)
 
 9-DNG burst, ROI 1024×1024 (`1650,1240`), homography, 9/9 frames, 1 IBP sweep
 with ratio-scaled VST edge-preserving MAP-IBP prox (`alpha=0.75`),

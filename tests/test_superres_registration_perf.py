@@ -313,7 +313,9 @@ class TestRealBurstRegistrationUnchanged:
 
     def test_shifts_and_homographies_match_baseline(self, frames):
         sr = SuperResolution(ratio=2.0, registration_workers=1,
-                             use_opencl=False)
+                             use_opencl=False,
+                             registration_engine="ecc",   # the baseline is ECC's
+                             fusion="demosaic_drizzle")   # MAP re-registers
         res = sr.run(frames)
         assert res.reference_index == _B2_ROI512_REF_INDEX
         got = {int(i): (round(float(a), 6), round(float(b), 6))

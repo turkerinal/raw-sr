@@ -70,6 +70,20 @@ signatures are frozen — build against them, do not change them.
 All requests/responses JSON unless noted. Errors: `{ "detail": "..." }` with a
 non-2xx status.
 
+### Access control and lifetime
+
+The backend can read RAW files and write exports, so it must not answer web
+pages or other machines.
+
+- Electron creates a random token at every launch, passes it to the backend in
+  `RAW_SR_API_TOKEN`, and the UI sends it as the `x-raw-sr-token` header. With a
+  token set, API requests without it get 403.
+- Without a token (backend started by hand for development), only requests from
+  local origins are accepted. The `Host` header is checked in both cases.
+- `--host` with a non-loopback address is refused unless a token is set.
+- With `RAW_SR_EXIT_WITH_PARENT=1` (set by Electron) the backend exits when its
+  parent process dies, so a crashed window leaves no Python process behind.
+
 ### `GET /api/health`
 `200 { "status": "ok", "version": "1.0.0" }`
 

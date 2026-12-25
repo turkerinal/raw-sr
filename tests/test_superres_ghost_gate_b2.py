@@ -49,7 +49,8 @@ REAL_DATA = dng_files(9)
 # The audited offenders first, then a spread of corners/edges at both sizes.
 REAL_ROIS_1024 = [(1300, 900), (0, 0), (2600, 1500),
                   (1650, 1240), (1800, 1224), (3600, 2448)]
-REAL_ROIS_512 = [(1300, 900), (0, 0), (2600, 1500),
+# (0, 0) 512 is not here: a cloud drifts behind a roof there (see below).
+REAL_ROIS_512 = [(1300, 900), (2600, 1500),
                  (1650, 1240), (2056, 1480), (3600, 2448)]
 
 
@@ -71,7 +72,7 @@ def test_real_static_burst_is_off_across_the_roi_grid(roi):
 
 
 REAL_ROIS_N2 = [(1300, 900, 1024), (0, 0, 1024), (2600, 1500, 1024),
-                (1800, 1224, 1024), (1300, 900, 512), (0, 0, 512),
+                (1800, 1224, 1024), (1300, 900, 512),
                 (2600, 1500, 512)]
 
 
@@ -93,6 +94,25 @@ def test_real_static_burst_at_n2_is_off_and_byte_identical(roi):
 
 
 @pytest.mark.skipif(len(REAL_DATA) < 9, reason=missing_reason(9))
+@pytest.mark.parametrize("n", [9, 2])
+def test_cloud_drifting_behind_a_roof_is_on(n):
+    # ECC misplaced these frames (21% common coverage), so the gate used to
+    # refuse and plain fusion blended the cloud into a checkerboard ghost. With
+    # frames registered on the roof the cloud is a moving subject.
+    frames = [load_raw_linear(f, roi=(0, 0, 512, 512)) for f in REAL_DATA[:n]]
+    auto = _run(frames, robust_fusion=None, ecc_scale=0.25)
+    assert auto.metrics["robust_active"] is True, auto.metrics["robust_reason"]
+    if n == 2:                       # must fall back to the reference there
+        off = _run(frames, robust_fusion=False, ecc_scale=0.25)
+        ref = cv2.resize(frames[auto.reference_index].rgb, None, fx=2, fy=2,
+                         interpolation=cv2.INTER_CUBIC)
+        cloud = (slice(720, 880), slice(40, 200))
+        err = [float(np.abs(cv2.GaussianBlur(r.hr - ref, (0, 0), 3)[cloud]).mean())
+               for r in (auto, off)]
+        assert err[0] < 0.7 * err[1], err          # measured 0.53
+
+
+@pytest.mark.skipif(len(REAL_DATA) < 9, reason=missing_reason(9))
 def test_real_burst_still_reports_the_gate_evidence():
     # OFF must be a decision from measured statistics, not a dead code path:
     # the audited (1300,900) crop has a large but *scattered* population, i.e.
@@ -105,7 +125,8 @@ def test_real_burst_still_reports_the_gate_evidence():
     pop = _ghost_gate_population(S, V)
     spread = _ghost_gate_spread(S, V)
     assert pop["share"] > 0.10          # the audit's 0.31 case is real
-    assert pop["extent"] < 0.55         # ... but it is not one blob
+    assert pop["compact"] < 0.85 or pop["extent"] < 0.55   # ... but not one blob
+    assert pop["moving"] is False
     assert spread["ratio"] < 0.040      # and the spread is below the D3 cut
 
 

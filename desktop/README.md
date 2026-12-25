@@ -170,6 +170,9 @@ npm run dev        # launches Electron + Vite with hot reload
 The Electron main process starts the backend automatically using the repo
 `venv` (override with `RAW_SR_PYTHON=/path/to/python`).
 
+Each launch uses a fresh API token; see "Access control and lifetime" in
+`ARCHITECTURE.md` before calling the backend from another program.
+
 ## Build
 
 ```bash

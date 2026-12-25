@@ -281,6 +281,15 @@ def evaluate_heldout(frames, ratio, registration, ecc_scale, hidx,
     # ref -> held-out transform, LR pixels (fresh estimate: it must not come
     # from the SR run's own registration, or the metric would grade itself).
     W_held = estimate_homography(ref_green, hw.green, ecc_scale=ecc_scale)
+    # MAP returns the scene before the lens; a real frame has the lens in it.
+    # The blur the run itself measured and inverted goes back in (never one
+    # fitted to the held-out frame). Drizzle keeps the lens blur: nothing added.
+    lens = (res_ho.metrics or {}).get("cfa_kr_psf_sigma_rgb")
+    lens = float(np.mean(lens)) if lens else 0.0
+    if lens and forward_sigma is None:
+        forward_sigma = SENSOR_PSF_SIGMA_PER_RATIO * float(ratio)
+    if lens and forward_sigma:
+        forward_sigma = float(np.hypot(forward_sigma, lens * float(ratio)))
     pred_sr = predict_lr_from_hr(res_ho.hr, W_held, ratio, hw.rgb.shape[:2],
                                  forward_sigma=forward_sigma)
     # Fair baseline: denoised LR stack of the SAME fused frames (equal denoising
@@ -317,6 +326,7 @@ def evaluate_heldout(frames, ratio, registration, ecc_scale, hidx,
         "heldout_ibp_iterations": (None if ibp_iterations is None
                                    else int(ibp_iterations)),
         "heldout_interior_margin_lr": int(HELDOUT_INTERIOR_MARGIN_LR),
+        "heldout_lens_sigma_lr": lens,
         **out,
     }
 
@@ -432,9 +442,10 @@ def build_parser():
                     help="suffix appended to every output name, e.g. _B1heldout")
     ap.add_argument("--ibp-iterations", type=int, default=None,
                     help="override ibp_iterations (default: core default)")
-    ap.add_argument("--fusion", choices=["demosaic_drizzle", "cfa_kr"],
-                    default="demosaic_drizzle",
-                    help="fusion mode: demosaic_drizzle (default) or cfa_kr")
+    ap.add_argument("--fusion", choices=["auto", "map", "demosaic_drizzle", "cfa_kr"],
+                    default="auto",
+                    help="fusion mode; auto (default) is what users get: MAP at "
+                         "2x/3x/4x with a CUDA GPU, drizzle otherwise")
     ap.add_argument("--cfa-heldout", action="store_true",
                     help="also report the held-out metric in measurement "
                          "(Bayer CFA) space for the shipped pipeline and the "

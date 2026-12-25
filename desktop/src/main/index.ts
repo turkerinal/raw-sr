@@ -15,6 +15,7 @@ import {
   type MenuItemConstructorOptions
 } from 'electron'
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:net'
 import { accessSync, existsSync, mkdirSync, readdirSync, rmSync, constants as fsConstants } from 'node:fs'
 import { homedir } from 'node:os'
@@ -56,6 +57,8 @@ const HEALTH_POLL_MS = 300
 
 let backend: ChildProcess | null = null
 let backendPort = 0
+// Fresh per launch; only this app's own window can talk to the backend.
+const backendToken = randomBytes(32).toString('hex')
 let backendReady = false
 let backendExitedEarly = false
 let backendLog = ''
@@ -161,6 +164,8 @@ async function startBackend(): Promise<number> {
       PYTHONPATH: existsSync(GPU_SITE) ? `${BACKEND_BASE}:${GPU_SITE}` : BACKEND_BASE,
       // The bundled interpreter must not pick up the user's ~/.local packages.
       ...(HAS_BUNDLED_PYTHON ? { PYTHONNOUSERSITE: '1' } : {}),
+      RAW_SR_API_TOKEN: backendToken,
+      RAW_SR_EXIT_WITH_PARENT: '1',
       PYTHONUNBUFFERED: '1',
       PYTHONDONTWRITEBYTECODE: '1'
     },
@@ -380,6 +385,7 @@ function buildMenu(): void {
 
 function registerIpc(): void {
   ipcMain.handle(IPC.backendPort, () => backendPort)
+  ipcMain.handle(IPC.backendToken, () => backendToken)
 
   ipcMain.handle(IPC.openRawFiles, async () => {
     const result = await dialog.showOpenDialog({

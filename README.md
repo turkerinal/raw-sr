@@ -26,8 +26,8 @@ raw-sr takes the opposite approach. A handheld burst of RAW frames contains real
 
 ## What it does
 
-- Registers a handheld RAW burst (DNG, CR2, NEF, ARW and other LibRaw formats) with sub-pixel accuracy (phase correlation + ECC homography).
-- At 2× it uses a forward-model MAP super-resolution that jointly inverts Bayer sampling, optics blur and the colour matrix; drizzle fusion without a GPU or at 3×/4×.
+- Registers a handheld RAW burst (DNG, CR2, NEF, ARW and other LibRaw formats) with sub-pixel accuracy (feature, star and phase-correlation candidates refined on the raw green pixels, then re-registered through the forward model).
+- At 2×, 3× and 4× it uses a forward-model MAP super-resolution that jointly inverts Bayer sampling, optics blur and the colour matrix; drizzle fusion without a CUDA GPU or at fractional ratios.
 - Optional classical (non-neural) RL-TV deconvolution + starlet wavelet sharpening.
 - Shows per-frame agreement (ZNCC), alignment quality and motion-sufficiency warnings; rejects mismatched frames automatically.
 - Exports a 16-bit linear master TIFF and a display-transformed TIFF.
@@ -37,7 +37,7 @@ raw-sr takes the opposite approach. A handheld burst of RAW frames contains real
 
 A desktop application that recovers **real spatial resolution** and reduces noise from a handheld burst of RAW photographs — not by hallucinating detail or over-smoothing a single frame.
 
-It is purely classical computer vision and signal processing (OpenCV + NumPy + rawpy/LibRaw): phase-correlation + ECC sub-pixel homography registration, at 2× a forward-model MAP super-resolution that jointly inverts Bayer sampling, optics blur and the colour matrix (drizzle fusion without a CUDA GPU or at 3×/4×), and optional classical (non-neural) RL-TV deconvolution + starlet wavelet sharpening. No neural networks, no trained models.
+It is purely classical computer vision and signal processing (OpenCV + NumPy + rawpy/LibRaw): robust sub-pixel homography registration, at 2×/3×/4× a forward-model MAP super-resolution that jointly inverts Bayer sampling, optics blur and the colour matrix (drizzle fusion without a CUDA GPU or at fractional ratios), and optional classical (non-neural) RL-TV deconvolution + starlet wavelet sharpening. No neural networks, no trained models.
 
 ## Quick start
 
@@ -53,7 +53,7 @@ cd raw-sr
 
 **Linux AppImage (no installation):** download `raw-sr-<version>-x86_64.AppImage` from the Releases page, make it executable (`chmod +x`, or *Properties → Allow executing*) and double-click it. It bundles its own Python and libraries (~280 MB) and runs the classical CPU path everywhere. With an NVIDIA GPU, run once from a terminal `./raw-sr-<version>-x86_64.AppImage --install-gpu`: it downloads CuPy for your driver (~2 GB, into `~/.local/share/raw-sr/gpu-site`) and 2× runs then use the MAP solver. To build the AppImage yourself: `scripts/build_appimage.sh`.
 
-**NVIDIA GPU (recommended for 2×):** the 2× default MAP solver needs [CuPy](https://cupy.dev), which is not installed automatically because the right package depends on your CUDA version. Install it into the project's environment, e.g. `venv/bin/pip install "cupy-cuda13x[ctk]"` (CUDA 13) or `venv/bin/pip install "cupy-cuda12x[ctk]"` (CUDA 12). Without CuPy or without an NVIDIA GPU everything still works, but `fusion="auto"` uses the classical `demosaic_drizzle` path instead of MAP.
+**NVIDIA GPU (recommended):** the default MAP solver (2×/3×/4×) needs [CuPy](https://cupy.dev), which is not installed automatically because the right package depends on your CUDA version. Install it into the project's environment, e.g. `venv/bin/pip install "cupy-cuda13x[ctk]"` (CUDA 13) or `venv/bin/pip install "cupy-cuda12x[ctk]"` (CUDA 12). Without CuPy or without an NVIDIA GPU everything still works, but `fusion="auto"` uses the classical `demosaic_drizzle` path instead of MAP.
 
 ## Desktop app
 
@@ -103,7 +103,7 @@ The images below are real screenshots of the app (full screen, 1920×1080) taken
 The honest answer: **focus on 2×.** Physically, how much real resolution a handheld burst can recover depends on the **number of frames** and **sub-pixel diversity**:
 
 - **Short 8–9 frame bursts** fill 3–4 of the 4 sub-pixel bins at 2×, but only **5–7 of the 16 bins** at 4× (`docs/AUDIT_C11.md`). Therefore **2× is the default and recommended ratio**; **3× and 4× are experimental** and benefit from **20–40 frame bursts**.
-- **At 2× the default MAP inverts the optics blur inside its forward model;** extra sharpening is neither needed nor recommended (synthetic GT drops `37.2 → 30.2 dB`). On the previous path (`demosaic_drizzle`: 3×/4× and machines without a CUDA GPU) the visible sharpness comes from **classical enhancement** on top of the clean SR master.
+- **The default MAP inverts the optics blur inside its forward model;** extra sharpening is neither needed nor recommended (synthetic GT drops `37.2 → 30.2 dB`). On the previous path (`demosaic_drizzle`: fractional ratios and machines without a CUDA GPU) the visible sharpness comes from **classical enhancement** on top of the clean SR master.
 
 <details>
 <summary><b>Measurement tables and synthetic ground-truth results</b></summary>
@@ -128,14 +128,15 @@ On an analytical forward model (lens PSF + sensor box + Bayer mosaic + Poisson/r
 
 - **Classical enhancement (`raw_sr/core/enhance.py`, WP2):** At 2×, MTF50 **+66.8%** and GT PSNR vs sensor **+3.61 dB** (`30.22 → 33.83 dB`); at 4×, MTF50 **+44.8%** and GT PSNR **+3.01 dB** (`30.42 → 33.44 dB`), with 0% flat-area noise growth.
 - **Direct Bayer CFA kernel regression (`fusion="cfa_kr"`, WP1 — experimental opt-in):** On the synthetic target, gains **+3.64 dB** at 2× (IBP=1) / **+4.22 dB** (IBP=0) and **+4.14 dB** at 4×; not yet better on real data due to camera colour-matrix calibration and runtime, so `demosaic_drizzle` remains the default.
-- **Lens-aware MAP (`map_mode="wp13"`, WP13/WP15 — 2× default with a CUDA GPU):** The first MAP version (`map_mode="legacy"`, WP8/WP11/WP12) modelled only the pixel aperture, so the real lens blur (measured σ `0.4–1.1` LR px) stayed in the result. The new version estimates the lens blur per channel from the burst (the smaller of the single reference frame and fused estimates; `0.35` when too few clean edges exist) and solves with a Poisson-Gaussian noise model, an L-BFGS solver and Huber-TV, chroma and Nyquist priors; where frames disagree (parallax, speculars) a local envelope limits overshoot. Synthetic scene versus old default + enhancement: **+1.0 / +1.4 / +1.9 dB** (lens σ `0.35 / 0.60 / 0.90`); on the four publishable real bursts colour drift `< 1%`, edge overshoot at most `1.3×` the old path + enhancement, lower flat-area noise. Without a GPU, `fusion="auto"` still uses `demosaic_drizzle` (MAP on CPU takes about 13 minutes). Survey of classical SR methods and an opt-in PnP solver: `docs/WP14_RESEARCH.md`, `docs/WP14_PNP_SR.md`.
+- **Precise MAP (`map_mode="precise"`, WP17 — default at 2×/3×/4× with a CUDA GPU):** Adds re-registration through the forward model, per-frame rejection of moving or hidden areas, depth-aware flow and burst cross-validation to the solver below. On real held-out frames it beats drizzle by **+2.73 / +1.48 / +0.83 / +0.15 dB** on four bursts at 2×, and scores **1.78 dB worse** on `own9`, where a person walks through (level with drizzle once that area is left out). Runs take longer: about 40 s for a 1024 px region. Details and limits: [`docs/WP17_PRECISION.md`](docs/WP17_PRECISION.md).
+- **Lens-aware MAP (`map_mode="wp13"`, WP13/WP15 — previous default):** The first MAP version (`map_mode="legacy"`, WP8/WP11/WP12) modelled only the pixel aperture, so the real lens blur (measured σ `0.4–1.1` LR px) stayed in the result. The new version estimates the lens blur per channel from the burst (the smaller of the single reference frame and fused estimates; `0.35` when too few clean edges exist) and solves with a Poisson-Gaussian noise model, an L-BFGS solver and Huber-TV, chroma and Nyquist priors; where frames disagree (parallax, speculars) a local envelope limits overshoot. Synthetic scene versus old default + enhancement: **+1.0 / +1.4 / +1.9 dB** (lens σ `0.35 / 0.60 / 0.90`); on the four publishable real bursts colour drift `< 1%`, edge overshoot at most `1.3×` the old path + enhancement, lower flat-area noise. Without a GPU, `fusion="auto"` still uses `demosaic_drizzle` (MAP on CPU takes about 13 minutes). Survey of classical SR methods and an opt-in PnP solver: `docs/WP14_RESEARCH.md`, `docs/WP14_PNP_SR.md`.
 
 </details>
 
 ## Honest limits
 
-- **Static scene + moving camera only.** Moving subjects ghost.
-- **2× recommended; 3×/4× experimental.** Short 8–9 frame bursts cannot fill all 16 sub-pixel bins at 4×; 20–40 frames are recommended for higher ratios.
+- **Static scene + moving camera only.** With MAP, moving subjects are mostly shown once instead of ghosting, but they gain no resolution; the drizzle path can still ghost.
+- **2× recommended; 3×/4× experimental.** 3×/4× now use MAP too and measurably beat drizzle on three of four real bursts, but short 8–9 frame bursts cannot fill all 16 sub-pixel bins at 4×; 20–40 frames are recommended for higher ratios.
 - **Input ROI capped at `2048 × 2048` pixels.** No full-sensor tiling path yet; memory budget is guarded automatically.
 - **`cfa_kr` (direct Bayer CFA) is experimental opt-in.** Gains +3.6 dB on synthetic targets, not yet better on real data (`fusion="cfa_kr"`).
 
@@ -201,6 +202,8 @@ venv/bin/pip install -r requirements-dev.txt
 venv/bin/python -m pytest -q
 ```
 
+For the exact dependency versions the tests were run with, add `-c constraints.txt` to the `pip install` command.
+
 Real-burst tests skip cleanly when no burst is present; point `RAW_SR_TEST_DATA=/path/to/burst` to enable them.
 
 </details>
@@ -215,6 +218,7 @@ Real-burst tests skip cleanly when no burst is present; point `RAW_SR_TEST_DATA=
 | [`docs/WP1_CFA_KR.md`](docs/WP1_CFA_KR.md) | Direct Bayer CFA kernel regression (`cfa_kr`) & exposure-outlier gating |
 | [`docs/WP2_ENHANCE.md`](docs/WP2_ENHANCE.md) | Classical RL-TV + starlet resolution enhancement (`raw_sr/core/enhance.py`) |
 | [`docs/HDRPLUS_EVAL.md`](docs/HDRPLUS_EVAL.md) | Independent evaluation on the public HDR+ dataset (CC-BY-SA) |
+| [`docs/WP17_PRECISION.md`](docs/WP17_PRECISION.md) | Current default: precise registration and MAP, measurements and limits |
 | [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) | Acceptance criteria and `PASS/FAIL/N-A` verdict method |
 | [`docs/BENCHMARK.md`](docs/BENCHMARK.md) | Performance, memory, and accuracy benchmarks |
 | [`docs/IBP_AND_HELDOUT.md`](docs/IBP_AND_HELDOUT.md) | IBP sweeps and the honest held-out metric |

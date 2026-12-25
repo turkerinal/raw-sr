@@ -36,12 +36,20 @@ const TONE: Record<Alignment['level'], 'ok' | 'warn' | 'bad'> = {
  */
 function engineText(metrics: {
   fusion?: unknown
+  fusion_reason?: unknown
+  cfa_kr_engine?: unknown
   opencl_scatter?: unknown
   opencl_device?: unknown
 }): string | null {
   // The 2x default MAP solver runs on CUDA and never uses the OpenCL drizzle
   // scatter, so opencl_scatter reads 'unavailable' for it; name it instead.
-  if (metrics.fusion === 'map') return 'MAP solver (CUDA GPU)'
+  if (metrics.fusion === 'map') {
+    return metrics.cfa_kr_engine === 'cpu' ? 'MAP solver (CPU)' : 'MAP solver (CUDA GPU)'
+  }
+  // MAP was meant to run but could not (e.g. too little free VRAM): say so.
+  if (typeof metrics.fusion_reason === 'string' && metrics.fusion_reason.includes('fell back')) {
+    return `Drizzle — ${metrics.fusion_reason}`
+  }
   if (metrics.opencl_scatter === 'gpu') {
     const device =
       typeof metrics.opencl_device === 'string' && metrics.opencl_device
@@ -183,7 +191,7 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
   const qualityMap = typeof alignment.map === 'string' ? alignment.map.trim() : ''
   const isMap = report.metrics.fusion === 'map'
   const engine = engineText(
-    report.metrics as { fusion?: unknown; opencl_scatter?: unknown; opencl_device?: unknown }
+    report.metrics as { fusion?: unknown; fusion_reason?: unknown; cfa_kr_engine?: unknown; opencl_scatter?: unknown; opencl_device?: unknown }
   )
   const ghost = ghostText(report.metrics as { robust_active?: unknown; robust_reason?: unknown })
   const refinement = refinementText(

@@ -40,7 +40,7 @@ def main() -> int:
         print(f'No RAW burst found in {test_dir} (found {len(files)}). Skipping.')
         return 0
 
-    client = TestClient(app)
+    client = TestClient(app, base_url='http://127.0.0.1')
     print(f'real RAW files: {len(files)}')
 
     r = client.post('/api/session/files', json={'paths': files})

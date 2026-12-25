@@ -261,8 +261,14 @@ def test_parallax_layer_detected_without_quality_regression(n):
     res = _run(frames, robust_fusion=None)
     assert res.metrics["robust_active"] is True, res.metrics["robust_reason"]
     off = _run(frames, robust_fusion=False)
-    mse_on = float(np.mean((res.hr - truth) ** 2))
-    mse_off = float(np.mean((off.hr - truth) ** 2))
+    # ``truth`` is the far layer only, so it can judge the uncovered ring around
+    # the near layer (which is also what the burst cannot align), nothing else.
+    h, w = truth.shape[:2]
+    ring = np.zeros((h, w), bool)
+    ring[14:-14, 14:-14] = True
+    ring[int(h * 0.12) - 14:int(h * 0.88) + 14, int(w * 0.10) - 14:int(w * 0.90) + 14] = False
+    mse_on = float(np.mean((res.hr - truth)[ring] ** 2))
+    mse_off = float(np.mean((off.hr - truth)[ring] ** 2))
     assert mse_on <= 1.01 * mse_off, (mse_on, mse_off)
 
 

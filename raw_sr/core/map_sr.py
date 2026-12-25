@@ -40,6 +40,8 @@ class MAPSRResult:
     """Output of :func:`map_super_resolution`."""
     hr: np.ndarray
     metrics: Dict[str, Any] = field(default_factory=dict)
+    # Refined ref->frame homographies (``mode='precise'``), else None.
+    transforms: Optional[List[np.ndarray]] = None
 
 
 # --------------------------------------------------------------------------- #
@@ -291,6 +293,7 @@ def _compute_local_envelope(
     env_tol: Optional[float],
     env_radius: int,
     mismatch_hr: Optional[np.ndarray] = None,
+    risk_hr: Optional[np.ndarray] = None,
 ) -> Optional[Tuple[np.ndarray, np.ndarray]]:
     """Compute per-pixel [x_lo, x_hi] adaptive local min/max envelope from ``x0``.
 
@@ -314,6 +317,12 @@ def _compute_local_envelope(
     env_lo = np.clip(local_min - margin, np.float32(0.0), np.float32(1.0))
     env_hi = np.clip(local_max + margin, np.float32(0.0), np.float32(1.0))
 
+    if risk_hr is not None:
+        # Risk measured against a converged solution (see map_precise): sharp,
+        # correctly registered detail is not mistaken for disagreement.
+        risk = np.clip(np.asarray(risk_hr, dtype=np.float32), 0.0, 1.0)[..., None]
+        return ((risk * env_lo).astype(np.float32),
+                ((np.float32(1.0) - risk) + risk * env_hi).astype(np.float32))
     if mismatch_hr is None:
         return env_lo, env_hi
 
@@ -558,6 +567,7 @@ def _precompute_warp_cache(
     lr_shape: Tuple[int, int],
     hr_shape: Tuple[int, int],
     ch_map: np.ndarray,
+    loc: Optional[np.ndarray] = None,
 ) -> _FrameWarpCache:
     h_lr, w_lr = int(lr_shape[0]), int(lr_shape[1])
     h_hr, w_hr = int(hr_shape[0]), int(hr_shape[1])
@@ -572,6 +582,9 @@ def _precompute_warp_cache(
     safe_d = np.where(ok_d, denom, 1.0)
     u = (M64[0, 0] * xs + M64[0, 1] * ys + M64[0, 2]) / safe_d
     v = (M64[1, 0] * xs + M64[1, 1] * ys + M64[1, 2]) / safe_d
+    if loc is not None:            # per-pixel displacement in HR px, (H, W, 2)
+        u = u + loc[..., 0]
+        v = v + loc[..., 1]
 
     u0 = np.floor(u).astype(np.int64)
     v0 = np.floor(v).astype(np.int64)
@@ -639,6 +652,7 @@ class MAPForwardModel:
         pattern: Any,
         lens_sigma_lr: Optional[Union[float, Sequence[float]]] = None,
         colour_matrix: Optional[np.ndarray] = None,
+        local_fields: Optional[Sequence[Optional[np.ndarray]]] = None,
     ):
         self.ratio = float(ratio)
         self.lr_shape = (int(lr_shape[0]), int(lr_shape[1]))
@@ -656,8 +670,8 @@ class MAPForwardModel:
             self.colour_matrix = C.copy()
         self.matrices = [to_drizzle_matrix(W, self.ratio).astype(np.float64) for W in transforms]
         self.caches = [
-            _precompute_warp_cache(M, self.lr_shape, self.hr_shape, self.ch_map)
-            for M in self.matrices
+            _precompute_warp_cache(M, self.lr_shape, self.hr_shape, self.ch_map, loc=loc)
+            for M, loc in zip(self.matrices, local_fields or [None] * len(self.matrices))
         ]
 
     def forward(self, x: np.ndarray) -> List[np.ndarray]:
@@ -940,6 +954,46 @@ _CFA_FWD_KERNEL = None
 _CFA_ADJ_KERNEL = None
 
 
+_RESIDUAL_KERNEL = None
+
+
+_AXPY_KERNEL = None
+
+
+def _get_vector_ops(cp):
+    """(dot, weighted square sum, y += a x) without full-size float64 temporaries.
+
+    BLAS sdot accumulates blockwise, which is precise enough for L-BFGS and
+    about five times faster than summing a float64 product array.
+    """
+    global _AXPY_KERNEL
+    if _AXPY_KERNEL is None:
+        _AXPY_KERNEL = cp.ElementwiseKernel('float32 a, float32 x', 'float32 y',
+                                            'y += a * x', 'rawsr_axpy')
+    return (lambda u, v: cp.vdot(u, v).astype(cp.float64),
+            lambda u, w: cp.vdot(u * w, u).astype(cp.float64), _AXPY_KERNEL)
+
+
+def _get_residual_kernel(cp):
+    """Pseudo-Huber data term of one frame in one pass: psi, rho, u^2."""
+    global _RESIDUAL_KERNEL
+    if _RESIDUAL_KERNEL is None:
+        _RESIDUAL_KERNEL = cp.ElementwiseKernel(
+            "float32 p, float32 y, float32 isig, uint8 vm, bool sat, float32 pw, "
+            "float32 wk, float32 k2, float32 ik2",
+            "float32 psi, float32 rho, float32 u2",
+            """
+            float u = vm ? (p - y) * isig : 0.0f;
+            if (sat && u > 0.0f) u = 0.0f;
+            u2 = u * u;
+            float rt = sqrtf(1.0f + u2 * ik2);
+            rho = k2 * (rt - 1.0f) * pw;
+            psi = u / rt * isig * wk * pw;
+            rho *= wk;
+            """, "raw_sr_map_residual")
+    return _RESIDUAL_KERNEL
+
+
 def _get_cfa_kernels(cp):
     global _CFA_FWD_KERNEL, _CFA_ADJ_KERNEL
     if _CFA_FWD_KERNEL is None:
@@ -954,7 +1008,8 @@ def _get_cfa_kernels(cp):
             double m10, double m11, double m12,
             double m20, double m21, double m22,
             float* __restrict__ out,
-            unsigned char* __restrict__ valid
+            unsigned char* __restrict__ valid,
+            const float* __restrict__ loc, int use_loc
         ) {
             int x = blockDim.x * blockIdx.x + threadIdx.x;
             int y = blockDim.y * blockIdx.y + threadIdx.y;
@@ -968,6 +1023,7 @@ def _get_cfa_kernels(cp):
             }
             double u = (m00 * (double)x + m01 * (double)y + m02) / denom;
             double v = (m10 * (double)x + m11 * (double)y + m12) / denom;
+            if (use_loc) { u += (double)loc[2 * idx]; v += (double)loc[2 * idx + 1]; }
             int u0 = (int)floor(u);
             int v0 = (int)floor(v);
             if (u0 < 0 || u0 + 1 >= w_hr || v0 < 0 || v0 + 1 >= h_hr) {
@@ -1001,32 +1057,56 @@ def _get_cfa_kernels(cp):
             double m00, double m01, double m02,
             double m10, double m11, double m12,
             double m20, double m21, double m22,
-            float* __restrict__ acc,
-            int h_hr, int w_hr
+            int* __restrict__ acc,
+            int h_hr, int w_hr,
+            const float* __restrict__ loc, int use_loc,
+            const float* __restrict__ scale
         ) {
             int x = blockDim.x * blockIdx.x + threadIdx.x;
             int y = blockDim.y * blockIdx.y + threadIdx.y;
             if (x >= w_lr || y >= h_lr) return;
             int idx = y * w_lr + x;
             if (!valid[idx]) return;
-            float rv = r[idx];
+            float rv = r[idx] * scale[0];
             if (rv == 0.0f) return;
             double denom = m20 * (double)x + m21 * (double)y + m22;
             double u = (m00 * (double)x + m01 * (double)y + m02) / denom;
             double v = (m10 * (double)x + m11 * (double)y + m12) / denom;
+            if (use_loc) { u += (double)loc[2 * idx]; v += (double)loc[2 * idx + 1]; }
             int u0 = (int)floor(u);
             int v0 = (int)floor(v);
             float fu = (float)(u - (double)u0);
             float fv = (float)(v - (double)v0);
             int c = (int)ch_map[idx];
             int s = w_hr * 3;
-            atomicAdd(&acc[v0 * s + u0 * 3 + c], rv * (1.0f - fu) * (1.0f - fv));
-            atomicAdd(&acc[v0 * s + (u0 + 1) * 3 + c], rv * fu * (1.0f - fv));
-            atomicAdd(&acc[(v0 + 1) * s + u0 * 3 + c], rv * (1.0f - fu) * fv);
-            atomicAdd(&acc[(v0 + 1) * s + (u0 + 1) * 3 + c], rv * fu * fv);
+            atomicAdd(&acc[v0 * s + u0 * 3 + c], (int)rintf(rv * (1.0f - fu) * (1.0f - fv)));
+            atomicAdd(&acc[v0 * s + (u0 + 1) * 3 + c], (int)rintf(rv * fu * (1.0f - fv)));
+            atomicAdd(&acc[(v0 + 1) * s + u0 * 3 + c], (int)rintf(rv * (1.0f - fu) * fv));
+            atomicAdd(&acc[(v0 + 1) * s + (u0 + 1) * 3 + c], (int)rintf(rv * fu * fv));
         }
         ''', 'cfa_warp_adj')
-    return _CFA_FWD_KERNEL, _CFA_ADJ_KERNEL
+    no_loc = (cp.zeros(2, dtype=cp.float32), np.int32(0))
+
+    def _with_default_loc(kern):
+        # 17 arguments = no per-pixel displacement field given
+        return lambda grid, block, args: kern(
+            grid, block, tuple(args) + no_loc if len(args) == 17 else tuple(args))
+
+    def _adjoint(grid, block, args):
+        # Atomic float sums depend on thread order, so the same burst gave a
+        # slightly different image each run. Integer sums do not: accumulate in
+        # units of max|r| / 2^27 (float32 precision, room for 16 full hits).
+        args = tuple(args)
+        if len(args) == 17:
+            args += no_loc
+        acc = args[14]
+        top = cp.maximum(cp.abs(args[0]).max(), cp.float32(1e-30))
+        unit = cp.exp2(cp.ceil(cp.log2(top)) - 27).astype(cp.float32).reshape(1)
+        fixed = cp.zeros(acc.shape, dtype=cp.int32)
+        _CFA_ADJ_KERNEL(grid, block, args[:14] + (fixed,) + args[15:] + (1.0 / unit,))
+        acc += fixed * unit
+
+    return _with_default_loc(_CFA_FWD_KERNEL), _adjoint
 
 
 def _blur_forward_gpu(cp, x_g, k1d_np: np.ndarray):
@@ -1093,80 +1173,75 @@ def _blur_adjoint_gpu(cp, y_g, k1d_np: np.ndarray):
     return out
 
 
-def _blur_forward_2d_gpu(cp, plane_g, k1d_np: np.ndarray):
-    r = len(k1d_np) // 2
-    if r == 0:
-        return plane_g * float(k1d_np[0])
-    w = plane_g.shape[1]
-    pad_x = cp.pad(plane_g, ((0, 0), (r, r)), mode="edge")
-    tmp = cp.zeros_like(plane_g)
-    for d in range(-r, r + 1):
-        wt = float(k1d_np[d + r])
-        if wt != 0.0:
-            tmp += wt * pad_x[:, r + d:r + d + w]
-    h = plane_g.shape[0]
-    pad_y = cp.pad(tmp, ((r, r), (0, 0)), mode="edge")
-    out = cp.zeros_like(plane_g)
-    for d in range(-r, r + 1):
-        wt = float(k1d_np[d + r])
-        if wt != 0.0:
-            out += wt * pad_y[r + d:r + d + h, :]
-    return out
+_BLUR_KERNELS = None
 
 
-def _blur_adjoint_2d_gpu(cp, plane_g, k1d_np: np.ndarray):
-    r = len(k1d_np) // 2
-    if r == 0:
-        return plane_g * float(k1d_np[0])
-    h = plane_g.shape[0]
-    tmp = cp.zeros_like(plane_g)
-    for d in range(-r, r + 1):
-        wt = float(k1d_np[d + r])
-        if wt == 0.0:
-            continue
-        if d == 0:
-            tmp += wt * plane_g
-        elif d > 0:
-            tmp[d:h, :] += wt * plane_g[0:h - d, :]
-            tmp[h - 1, :] += wt * cp.sum(plane_g[h - d:h, :], axis=0)
-        else:
-            m = -d
-            tmp[0:h - m, :] += wt * plane_g[m:h, :]
-            tmp[0, :] += wt * cp.sum(plane_g[0:m, :], axis=0)
-    w = tmp.shape[1]
-    out = cp.zeros_like(tmp)
-    for d in range(-r, r + 1):
-        wt = float(k1d_np[d + r])
-        if wt == 0.0:
-            continue
-        if d == 0:
-            out += wt * tmp
-        elif d > 0:
-            out[:, d:w] += wt * tmp[:, 0:w - d]
-            out[:, w - 1] += wt * cp.sum(tmp[:, w - d:w], axis=1)
-        else:
-            m = -d
-            out[:, 0:w - m] += wt * tmp[:, m:w]
-            out[:, 0] += wt * cp.sum(tmp[:, 0:m], axis=1)
+def _get_blur_kernels(cp):
+    """1D per-channel convolution (replicate border) and its exact adjoint."""
+    global _BLUR_KERNELS
+    if _BLUR_KERNELS is None:
+        head = r"""
+        extern "C" __global__ void %s(
+            const float* __restrict__ in, float* __restrict__ out,
+            const float* __restrict__ k, int r, int h, int w, int vertical
+        ) {
+            int x = blockDim.x * blockIdx.x + threadIdx.x;
+            int y = blockDim.y * blockIdx.y + threadIdx.y;
+            if (x >= w || y >= h) return;
+            int n = vertical ? h : w, i = vertical ? y : x;
+            size_t step = vertical ? (size_t)w * 3 : 3;
+            const float* line = in + (vertical ? (size_t)x * 3 : (size_t)y * w * 3);
+            int K = 2 * r + 1;
+            for (int c = 0; c < 3; ++c) {
+                const float* kc = k + c * K + r;
+                float acc = 0.0f;
+                %s
+                out[((size_t)y * w + x) * 3 + c] = acc;
+            }
+        }"""
+        fwd = """
+                for (int d = -r; d <= r; ++d) {
+                    int j = i + d; j = j < 0 ? 0 : (j >= n ? n - 1 : j);
+                    acc += kc[d] * line[(size_t)j * step + c];
+                }"""
+        adj = """
+                for (int d = -r; d <= r; ++d) {
+                    int j = i - d;
+                    if (j >= 0 && j < n) acc += kc[d] * line[(size_t)j * step + c];
+                }
+                /* samples whose read was clamped onto this border pixel */
+                if (i == 0)
+                    for (int j = 0; j < r && j < n; ++j)
+                        for (int d = -r; j + d < 0; ++d) acc += kc[d] * line[(size_t)j * step + c];
+                if (i == n - 1)
+                    for (int j = n - 1; j > n - 1 - r && j >= 0; --j)
+                        for (int d = r; j + d > n - 1; --d) acc += kc[d] * line[(size_t)j * step + c];"""
+        _BLUR_KERNELS = tuple(cp.RawKernel(head % (nm, body), nm)
+                              for nm, body in (("blur_fwd", fwd), ("blur_adj", adj)))
+    return _BLUR_KERNELS
+
+
+def _blur_rgb_gpu(cp, x_g, k1d_rgb: Sequence[np.ndarray], adjoint: bool):
+    r = max(len(k) // 2 for k in k1d_rgb)
+    k = cp.asarray(np.stack([np.pad(np.asarray(v, dtype=np.float32), r - len(v) // 2)
+                             for v in k1d_rgb]))
+    kern = _get_blur_kernels(cp)[1 if adjoint else 0]
+    h, w = int(x_g.shape[0]), int(x_g.shape[1])
+    block = (16, 16)
+    grid = ((w + 15) // 16, (h + 15) // 16)
+    src = cp.ascontiguousarray(x_g, dtype=cp.float32)
+    tmp, out = cp.empty_like(src), cp.empty_like(src)
+    for a, b, vertical in ((src, tmp, int(adjoint)), (tmp, out, 1 - int(adjoint))):
+        kern(grid, block, (a, b, k, np.int32(r), np.int32(h), np.int32(w), np.int32(vertical)))
     return out
 
 
 def _blur_forward_rgb_gpu(cp, x_g, k1d_rgb: Sequence[np.ndarray]):
-    if _kernels_equal(k1d_rgb):
-        return _blur_forward_gpu(cp, x_g, k1d_rgb[0])
-    out = cp.empty_like(x_g)
-    for c in range(3):
-        out[..., c] = _blur_forward_2d_gpu(cp, x_g[..., c], k1d_rgb[c])
-    return out
+    return _blur_rgb_gpu(cp, x_g, k1d_rgb, adjoint=False)
 
 
 def _blur_adjoint_rgb_gpu(cp, y_g, k1d_rgb: Sequence[np.ndarray]):
-    if _kernels_equal(k1d_rgb):
-        return _blur_adjoint_gpu(cp, y_g, k1d_rgb[0])
-    out = cp.empty_like(y_g)
-    for c in range(3):
-        out[..., c] = _blur_adjoint_2d_gpu(cp, y_g[..., c], k1d_rgb[c])
-    return out
+    return _blur_rgb_gpu(cp, y_g, k1d_rgb, adjoint=True)
 
 
 def _btv_value_and_grad_gpu(cp, Y_g, eps: float = 1e-3):
@@ -1277,6 +1352,30 @@ def _nyquist_penalty_value_and_grad_gpu(cp, x_g):
 # Main MAP-SR solver
 # --------------------------------------------------------------------------- #
 
+class MapGpuUnavailable(RuntimeError):
+    """MAP was asked for on the GPU only (``require_gpu``) and cannot run there."""
+
+
+def _want_gpu_wp13(use_gpu, hr_shape, lr_shape, n_frames: int, lbfgs_m: int,
+                   precise: bool = False) -> Tuple[bool, str]:
+    """GPU decision for the wp13/precise solver, with the reason when it is no."""
+    if use_gpu is False:
+        return False, "disabled (use_gpu=False)"
+    try:
+        from .gpu import gpu_available, gpu_fits_vram
+        if not gpu_available():
+            return False, "no CUDA GPU"
+        hr_bytes = hr_shape[0] * hr_shape[1] * 3 * 4
+        lr_bytes = lr_shape[0] * lr_shape[1] * 4
+        per_frame = 6 if precise else 2
+        req = hr_bytes * (10 + 2 * lbfgs_m) + lr_bytes * (per_frame * n_frames + 4)
+        if not gpu_fits_vram(req):
+            return False, f"not enough free VRAM (needs {req / 2**20:.0f} MiB)"
+        return True, "gpu"
+    except Exception as exc:  # pragma: no cover - driver failure
+        return False, f"{type(exc).__name__}: {exc}"[:200]
+
+
 def map_super_resolution(
     init_hr: np.ndarray,
     mosaics: Sequence[np.ndarray],
@@ -1308,6 +1407,10 @@ def map_super_resolution(
     ref_rgb: Optional[np.ndarray] = None,
     env_tol: Optional[float] = 0.08,
     env_radius: int = 2,
+    sat_masks: Optional[Sequence[Optional[np.ndarray]]] = None,
+    noise: Optional[Tuple[float, float, float]] = None,
+    precise_kwargs: Optional[Dict[str, Any]] = None,
+    require_gpu: bool = False,
 ) -> MAPSRResult:
     """Solve joint demosaic + SR + deconvolution MAP inverse problem.
 
@@ -1376,8 +1479,8 @@ def map_super_resolution(
         mosaics_use = [np.asarray(m, dtype=np.float32) for m in mosaics]
         gr_gb_ratio = 1.0
 
-    # WP13/WP15 mode dispatch
-    if mode == "wp13":
+    # WP13/WP15 mode dispatch ("precise" runs the same solver in two passes)
+    if mode in ("wp13", "precise"):
         psf_meta: Dict[str, Any] = {}
         if lens_sigma_lr is None:
             psf_rgb, psf_meta = estimate_burst_psf_rgb(
@@ -1395,50 +1498,42 @@ def map_super_resolution(
         k1d_rgb = build_psf_kernels_rgb(ratio, lens_sigma_lr=psf_rgb, compensate_warp=True)
         wp13_max_iter = max(int(max_iter), 70) if max_iter == 35 else int(max_iter)
 
-        want_gpu = False
-        if use_gpu is not False:
-            try:
-                from .gpu import gpu_available, gpu_fits_vram
-                if gpu_available():
-                    hr_bytes = hr_shape[0] * hr_shape[1] * 3 * 4
-                    lr_bytes = lr_shape[0] * lr_shape[1] * 4
-                    req_bytes = hr_bytes * (10 + 2 * lbfgs_m) + lr_bytes * (2 * n_frames + 4)
-                    if gpu_fits_vram(req_bytes):
-                        want_gpu = True
-            except Exception:
-                want_gpu = False
-
-        if want_gpu:
-            try:
-                return _solve_map_wp13_gpu(
-                    x0, mosaics_use, transforms, ratio, pattern, w_arr, k1d_rgb, C_mat,
-                    ref_index=ref_index, prior=prior,
-                    luma_weight=luma_weight, chroma_weight=chroma_weight_wp13,
-                    nyquist_weight=nyquist_weight, huber_kappa=huber_kappa,
-                    discrepancy_adapt=discrepancy_adapt, lbfgs_m=lbfgs_m,
-                    max_iter=wp13_max_iter, tol=tol,
-                    psf_source=psf_source, psf_sigma_rgb=psf_rgb,
-                    psf_meta=psf_meta, env_tol=env_tol, env_radius=env_radius,
-                    gr_gb_ratio=gr_gb_ratio, t0=t0,
-                )
-            except Exception:
-                try:
-                    from .gpu import free_gpu_memory
-                    free_gpu_memory()
-                except Exception:
-                    pass
-
-        return _solve_map_wp13_cpu(
-            x0, mosaics_use, transforms, ratio, pattern, w_arr, k1d_rgb, C_mat,
+        want_gpu, gpu_reason = _want_gpu_wp13(
+            use_gpu, hr_shape, lr_shape, n_frames, lbfgs_m, precise=(mode == "precise"))
+        common = dict(
             ref_index=ref_index, prior=prior,
             luma_weight=luma_weight, chroma_weight=chroma_weight_wp13,
             nyquist_weight=nyquist_weight, huber_kappa=huber_kappa,
-            discrepancy_adapt=discrepancy_adapt, lbfgs_m=lbfgs_m,
-            max_iter=wp13_max_iter, tol=tol,
+            discrepancy_adapt=discrepancy_adapt, lbfgs_m=lbfgs_m, tol=tol,
             psf_source=psf_source, psf_sigma_rgb=psf_rgb,
             psf_meta=psf_meta, env_tol=env_tol, env_radius=env_radius,
-            gr_gb_ratio=gr_gb_ratio, t0=t0,
+            gr_gb_ratio=gr_gb_ratio, t0=t0, noise=noise,
         )
+
+        def run_mode(gpu: bool) -> MAPSRResult:
+            solver = _solve_map_wp13_gpu if gpu else _solve_map_wp13_cpu
+            if mode == "wp13":
+                return solver(x0, mosaics_use, transforms, ratio, pattern, w_arr,
+                              k1d_rgb, C_mat, max_iter=wp13_max_iter, **common)
+            from .map_precise import solve_precise
+            return solve_precise(
+                solver, x0, mosaics_use, transforms, ratio, pattern, w_arr,
+                k1d_rgb, C_mat, gpu=gpu, sat_masks=sat_masks, ref_rgb=ref_rgb,
+                max_iter=wp13_max_iter, common=common, **(precise_kwargs or {}))
+
+        if want_gpu:
+            try:
+                return run_mode(True)
+            except Exception as exc:
+                from .gpu import free_gpu_memory
+                free_gpu_memory()
+                gpu_reason = f"{type(exc).__name__}: {exc}"[:200]
+        if require_gpu:
+            # The caller has a cheaper CPU path than a minutes-long CPU MAP.
+            raise MapGpuUnavailable(gpu_reason)
+        res = run_mode(False)
+        res.metrics["gpu_fallback_reason"] = gpu_reason
+        return res
 
     # Legacy mode (WP8/WP11): fix the estimate_psf attribute-access bug!
     psf_source = "default_sensor"
@@ -1835,9 +1930,12 @@ def _wp13_setup_weights_and_priors(
     luma_weight: float,
     chroma_weight: float,
     nyquist_weight: float,
+    noise: Optional[Tuple[float, float, float]] = None,
 ) -> Dict[str, Any]:
     """Compute Poisson-Gaussian noise model, edge-chroma weights, and dimensionless lambdas."""
-    a_var, b_gain, sigma_med = estimate_poisson_gaussian_noise(mosaics[ref_index], pattern)
+    a_var, b_gain, sigma_med = (
+        noise if noise is not None
+        else estimate_poisson_gaussian_noise(mosaics[ref_index], pattern))
 
     # Edge-preserving weights for chroma smoothness computed once from init_hr luma
     Y0 = (
@@ -1928,12 +2026,19 @@ def _solve_map_wp13_cpu(
     env_radius: int = 2,
     gr_gb_ratio: float,
     t0: float,
+    x_start: Optional[np.ndarray] = None,
+    noise: Optional[Tuple[float, float, float]] = None,
+    sat_masks: Optional[Sequence[Optional[np.ndarray]]] = None,
+    pix_weights: Optional[Sequence[Optional[np.ndarray]]] = None,
+    local_fields: Optional[Sequence[Optional[np.ndarray]]] = None,
+    risk_hr: Optional[np.ndarray] = None,
 ) -> MAPSRResult:
     hr_shape = (int(x0.shape[0]), int(x0.shape[1]))
     lr_shape = (int(mosaics[0].shape[0]), int(mosaics[0].shape[1]))
     fm = MAPForwardModel(
         transforms, ratio, lr_shape, hr_shape, pattern,
         lens_sigma_lr=psf_sigma_rgb, colour_matrix=colour_matrix,
+        local_fields=local_fields,
     )
     fm.k1d_rgb = k1d_rgb
     C32 = colour_matrix.astype(np.float32)
@@ -1943,7 +2048,7 @@ def _solve_map_wp13_cpu(
 
     cfg = _wp13_setup_weights_and_priors(
         x0, y_list, pattern, w_arr, ratio, ref_index,
-        prior, luma_weight, chroma_weight, nyquist_weight,
+        prior, luma_weight, chroma_weight, nyquist_weight, noise=noise,
     )
     a_var, b_gain, sigma_med = cfg["a_var"], cfg["b_gain"], cfg["sigma_med"]
     wx, wy = cfg["wx"], cfg["wy"]
@@ -1967,6 +2072,9 @@ def _solve_map_wp13_cpu(
     acc_mw = np.zeros_like(x0, dtype=np.float32)
     acc_mu = np.zeros_like(x0, dtype=np.float32)
     acc_mu2 = np.zeros_like(x0, dtype=np.float32)
+    n_f = len(y_list)
+    sats = list(sat_masks) if sat_masks is not None else [None] * n_f
+    pws = list(pix_weights) if pix_weights is not None else [None] * n_f
     for yk, cache in zip(y_list, fm.caches):
         pred = cfa_warp_forward_cpu(z0_cam, cache, lr_shape)
         var = np.float32(a_var) + np.float32(b_gain) * np.clip(pred, np.float32(0.0), np.float32(1.0))
@@ -1992,8 +2100,11 @@ def _solve_map_wp13_cpu(
 
     # Diagonal coverage-weighted preconditioner P^{-1} = 1 / (d_data + d_prior)
     acc_d = np.zeros_like(x0, dtype=np.float32)
-    for wk, ivar, cache in zip(w_use, inv_var_list, fm.caches):
-        acc_d += cfa_warp_adjoint_cpu(np.where(cache.valid, ivar * np.float32(wk), np.float32(0.0)), cache, hr_shape)
+    for wk, ivar, cache, pwk in zip(w_use, inv_var_list, fm.caches, pws):
+        w_ivar = np.where(cache.valid, ivar * np.float32(wk), np.float32(0.0))
+        if pwk is not None:
+            w_ivar = w_ivar * pwk
+        acc_d += cfa_warp_adjoint_cpu(w_ivar, cache, hr_shape)
     d_rgb = np.matmul(acc_d, np.abs(C32))
     d_data = blur_adjoint_rgb_cpu(d_rgb, k1d_rgb)
 
@@ -2009,15 +2120,21 @@ def _solve_map_wp13_cpu(
         data_val = 0.0
         sq_u = 0.0
         acc_z = np.zeros_like(x)
-        for yk, wk, isig, cache in zip(y_list, w_use, inv_sig_list, fm.caches):
+        for yk, wk, isig, cache, satk, pwk in zip(
+                y_list, w_use, inv_sig_list, fm.caches, sats, pws):
             pred = cfa_warp_forward_cpu(z_cam, cache, lr_shape)
             u = np.where(cache.valid, (pred - yk) * isig, np.float32(0.0))
+            if satk is not None:      # a clipped site only says "at least this bright"
+                u = np.where(satk & (u > 0), np.float32(0.0), u)
             u2 = u * u
             sq_u += float(np.sum(u2, dtype=np.float64))
             rt = np.sqrt(np.float32(1.0) + u2 * inv_kappa2)
             rho = kappa2 * (rt - np.float32(1.0))
-            data_val += float(wk) * float(np.sum(rho, dtype=np.float64))
             psi = (u / rt) * isig * np.float32(wk)
+            if pwk is not None:
+                rho = rho * pwk
+                psi = psi * pwk
+            data_val += float(wk) * float(np.sum(rho, dtype=np.float64))
             acc_z += cfa_warp_adjoint_cpu(psi, cache, hr_shape)
         acc_rgb = np.matmul(acc_z, C32)
         grad = blur_adjoint_rgb_cpu(acc_rgb, k1d_rgb)
@@ -2057,14 +2174,16 @@ def _solve_map_wp13_cpu(
         rms_u = float(np.sqrt(sq_u / max(total_valid, 1)))
         return total_obj, grad, rms_u
 
-    env = _compute_local_envelope(x0, sigma_med, env_tol, env_radius, mismatch_hr=mismatch_hr)
+    env = _compute_local_envelope(x0, sigma_med, env_tol, env_radius, mismatch_hr=mismatch_hr,
+                                  risk_hr=risk_hr)
     if env is not None:
         x_lo, x_hi = env
     else:
         x_lo = np.float32(0.0)
         x_hi = np.float32(1.0)
 
-    x = x0.copy()
+    x = (np.clip(x_start, x_lo, x_hi).astype(np.float32)
+         if x_start is not None else x0.copy())
     obj, grad, rms_u0 = eval_obj_grad(x, lam_luma)
     obj0 = obj
     rms_u = rms_u0
@@ -2233,6 +2352,12 @@ def _solve_map_wp13_gpu(
     env_radius: int = 2,
     gr_gb_ratio: float,
     t0: float,
+    x_start: Optional[np.ndarray] = None,
+    noise: Optional[Tuple[float, float, float]] = None,
+    sat_masks: Optional[Sequence[Optional[np.ndarray]]] = None,
+    pix_weights: Optional[Sequence[Optional[np.ndarray]]] = None,
+    local_fields: Optional[Sequence[Optional[np.ndarray]]] = None,
+    risk_hr: Optional[np.ndarray] = None,
 ) -> MAPSRResult:
     from .gpu import _import_cupy
     cp, _ = _import_cupy()
@@ -2246,7 +2371,7 @@ def _solve_map_wp13_gpu(
     y_list_np = [np.asarray(m, dtype=np.float32) for m in mosaics]
     cfg = _wp13_setup_weights_and_priors(
         x0, y_list_np, pattern, w_arr, ratio, ref_index,
-        prior, luma_weight, chroma_weight, nyquist_weight,
+        prior, luma_weight, chroma_weight, nyquist_weight, noise=noise,
     )
     eps_y, p_hl = cfg["eps_y"], cfg["p_hl"]
     lam_luma = cfg["lam_luma"]
@@ -2255,6 +2380,7 @@ def _solve_map_wp13_gpu(
     kappa = cp.float32(max(huber_kappa, 0.5))
     inv_kappa2 = cp.float32(1.0 / (float(huber_kappa) ** 2))
     kappa2 = cp.float32(float(huber_kappa) ** 2)
+    res_kern = _get_residual_kernel(cp)
 
     a_var, b_gain, sigma_med = cfg["a_var"], cfg["b_gain"], cfg["sigma_med"]
     C_g = cp.asarray(colour_matrix, dtype=cp.float32)
@@ -2284,14 +2410,22 @@ def _solve_map_wp13_gpu(
     acc_mw_g = cp.zeros((h_hr, w_hr, 3), dtype=cp.float32)
     acc_mu_g = cp.zeros((h_hr, w_hr, 3), dtype=cp.float32)
     acc_mu2_g = cp.zeros((h_hr, w_hr, 3), dtype=cp.float32)
-    for yk_g, M in zip(y_list_g, matrices):
+    n_f = len(y_list_g)
+    loc0 = cp.zeros(2, dtype=cp.float32)
+    locs = [(loc0, np.int32(0)) if f is None else (cp.asarray(f, dtype=cp.float32), np.int32(1))
+            for f in (local_fields if local_fields is not None else [None] * n_f)]
+    sats = [None if m is None else cp.asarray(m, dtype=bool)
+            for m in (sat_masks if sat_masks is not None else [None] * n_f)]
+    pws = [None if m is None else cp.asarray(m, dtype=cp.float32)
+           for m in (pix_weights if pix_weights is not None else [None] * n_f)]
+    for yk_g, M, loc in zip(y_list_g, matrices, locs):
         fwd_kern(
             grid, block,
             (z0_cam_g, h_hr, w_hr, ch_map_g, h_lr, w_lr,
              float(M[0, 0]), float(M[0, 1]), float(M[0, 2]),
              float(M[1, 0]), float(M[1, 1]), float(M[1, 2]),
              float(M[2, 0]), float(M[2, 1]), float(M[2, 2]),
-             pred_buf, valid_buf),
+             pred_buf, valid_buf, *loc),
         )
         vm = valid_buf.copy()
         valid_masks_g.append(vm)
@@ -2307,9 +2441,9 @@ def _solve_map_wp13_gpu(
             float(M[1, 0]), float(M[1, 1]), float(M[1, 2]),
             float(M[2, 0]), float(M[2, 1]), float(M[2, 2]),
         )
-        adj_kern(grid, block, (v_map_g, vm, ch_map_g, h_lr, w_lr, *m_args, acc_mw_g, h_hr, w_hr))
-        adj_kern(grid, block, (u_map_g, vm, ch_map_g, h_lr, w_lr, *m_args, acc_mu_g, h_hr, w_hr))
-        adj_kern(grid, block, (u_map_g * u_map_g, vm, ch_map_g, h_lr, w_lr, *m_args, acc_mu2_g, h_hr, w_hr))
+        adj_kern(grid, block, (v_map_g, vm, ch_map_g, h_lr, w_lr, *m_args, acc_mw_g, h_hr, w_hr, *loc))
+        adj_kern(grid, block, (u_map_g, vm, ch_map_g, h_lr, w_lr, *m_args, acc_mu_g, h_hr, w_hr, *loc))
+        adj_kern(grid, block, (u_map_g * u_map_g, vm, ch_map_g, h_lr, w_lr, *m_args, acc_mu2_g, h_hr, w_hr, *loc))
         u_v = cp.abs(u_map_g)[vm != 0]
         med_u.append(float(cp.median(u_v).get()) if u_v.size > 0 else 1.0)
     w_use = _refine_robust_frame_weights(med_u, w_arr, ref_index)
@@ -2321,15 +2455,17 @@ def _solve_map_wp13_gpu(
     total_valid = sum(int(cp.sum(vm, dtype=cp.int64).get()) for vm in valid_masks_g)
 
     acc_d = cp.zeros_like(x_g)
-    for wk, ivar_g, vm, M in zip(w_use, inv_var_g, valid_masks_g, matrices):
+    for wk, ivar_g, vm, M, loc, pwk in zip(w_use, inv_var_g, valid_masks_g, matrices, locs, pws):
         w_ivar = cp.where(vm != 0, ivar_g * cp.float32(wk), cp.float32(0.0))
+        if pwk is not None:
+            w_ivar = w_ivar * pwk
         adj_kern(
             grid, block,
             (w_ivar, vm, ch_map_g, h_lr, w_lr,
              float(M[0, 0]), float(M[0, 1]), float(M[0, 2]),
              float(M[1, 0]), float(M[1, 1]), float(M[1, 2]),
              float(M[2, 0]), float(M[2, 1]), float(M[2, 2]),
-             acc_d, h_hr, w_hr),
+             acc_d, h_hr, w_hr, *loc),
         )
     d_data_g = _blur_adjoint_rgb_gpu(cp, cp.matmul(acc_d, C_abs_g), k1d_rgb)
 
@@ -2342,32 +2478,32 @@ def _solve_map_wp13_gpu(
     def eval_obj_grad_gpu(xg, ll: float):
         z_g = _blur_forward_rgb_gpu(cp, xg, k1d_rgb)
         z_cam_g = cp.ascontiguousarray(cp.matmul(z_g, CT_g))
-        data_val = 0.0
-        sq_u = 0.0
+        sums = cp.zeros(2, dtype=cp.float64)      # misfit, sum u^2; read back once
         acc_z = cp.zeros_like(xg)
-        for yk_g, wk, isig_g, vm, M in zip(y_list_g, w_use, inv_sig_g, valid_masks_g, matrices):
+        for yk_g, wk, isig_g, vm, M, loc, satk, pwk in zip(
+                y_list_g, w_use, inv_sig_g, valid_masks_g, matrices, locs, sats, pws):
             fwd_kern(
                 grid, block,
                 (z_cam_g, h_hr, w_hr, ch_map_g, h_lr, w_lr,
                  float(M[0, 0]), float(M[0, 1]), float(M[0, 2]),
                  float(M[1, 0]), float(M[1, 1]), float(M[1, 2]),
                  float(M[2, 0]), float(M[2, 1]), float(M[2, 2]),
-                 pred_buf, valid_buf),
+                 pred_buf, valid_buf, *loc),
             )
-            u = cp.where(vm != 0, (pred_buf - yk_g) * isig_g, cp.float32(0.0))
-            u2 = u * u
-            sq_u += float(cp.sum(u2, dtype=cp.float64).get())
-            rt = cp.sqrt(cp.float32(1.0) + u2 * inv_kappa2)
-            rho = kappa2 * (rt - cp.float32(1.0))
-            data_val += float(wk) * float(cp.sum(rho, dtype=cp.float64).get())
-            psi = (u / rt) * isig_g * cp.float32(wk)
+            psi, rho, u2 = res_kern(
+                pred_buf, yk_g, isig_g, vm,
+                np.bool_(False) if satk is None else satk,
+                np.float32(1.0) if pwk is None else pwk,
+                np.float32(wk), kappa2, inv_kappa2)
+            sums[0] += cp.sum(rho, dtype=cp.float64)
+            sums[1] += cp.sum(u2, dtype=cp.float64)
             adj_kern(
                 grid, block,
                 (psi, vm, ch_map_g, h_lr, w_lr,
                  float(M[0, 0]), float(M[0, 1]), float(M[0, 2]),
                  float(M[1, 0]), float(M[1, 1]), float(M[1, 2]),
                  float(M[2, 0]), float(M[2, 1]), float(M[2, 2]),
-                 acc_z, h_hr, w_hr),
+                 acc_z, h_hr, w_hr, *loc),
             )
         grad_g = _blur_adjoint_rgb_gpu(cp, cp.matmul(acc_z, C_g), k1d_rgb)
 
@@ -2399,11 +2535,13 @@ def _solve_map_wp13_gpu(
             nyq_val, g_nyq = _nyquist_penalty_value_and_grad_gpu(cp, xg)
             grad_g += cp.float32(lam_nyq) * g_nyq
 
+        data_val, sq_u = (float(v) for v in sums.get())
         total_obj = data_val + ll * luma_val + lam_chroma * (cr_val + cb_val) + lam_nyq * nyq_val
         rms_u = float(np.sqrt(sq_u / max(total_valid, 1)))
         return total_obj, grad_g, rms_u
 
-    env = _compute_local_envelope(x0, sigma_med, env_tol, env_radius, mismatch_hr=mismatch_hr)
+    env = _compute_local_envelope(x0, sigma_med, env_tol, env_radius, mismatch_hr=mismatch_hr,
+                                  risk_hr=risk_hr)
     if env is not None:
         x_lo_g = cp.asarray(env[0], dtype=cp.float32)
         x_hi_g = cp.asarray(env[1], dtype=cp.float32)
@@ -2411,6 +2549,8 @@ def _solve_map_wp13_gpu(
         x_lo_g = cp.float32(0.0)
         x_hi_g = cp.float32(1.0)
 
+    if x_start is not None:
+        x_g = cp.clip(cp.asarray(x_start, dtype=cp.float32), x_lo_g, x_hi_g)
     obj, grad_g, rms_u0 = eval_obj_grad_gpu(x_g, lam_luma)
     obj0 = obj
     rms_u = rms_u0
@@ -2423,38 +2563,37 @@ def _solve_map_wp13_gpu(
     rel_step = 1.0
     rel_obj = 1.0
 
+    dot, wsq, axpy = _get_vector_ops(cp)
     for it in range(max_iter):
         iters_run = it + 1
         q = grad_g.copy()
-        alphas: List[float] = []
+        alphas: list = []
         for s_i, y_i, rho_i in zip(reversed(s_hist), reversed(y_hist), reversed(rho_hist)):
-            a_i = rho_i * float(cp.sum(s_i.astype(cp.float64) * q.astype(cp.float64)).get())
+            a_i = (rho_i * dot(s_i, q)).astype(cp.float32)
             alphas.append(a_i)
-            q = q - cp.float32(a_i) * y_i
+            axpy(-a_i, y_i, q)
         if s_hist:
-            sy_last = float(cp.sum(s_hist[-1].astype(cp.float64) * y_hist[-1].astype(cp.float64)).get())
-            yHy = float(cp.sum((y_hist[-1].astype(cp.float64) ** 2) * inv_diag_g.astype(cp.float64)).get())
-            gamma = float(np.clip(sy_last / max(yHy, 1e-12), 1e-3, 1e3))
+            yHy = cp.maximum(wsq(y_hist[-1], inv_diag_g), 1e-12)
+            gamma = cp.clip(dot(s_hist[-1], y_hist[-1]) / yHy, 1e-3, 1e3).astype(cp.float32)
         else:
-            gamma = 1.0
-        r_vec = (cp.float32(gamma) * inv_diag_g) * q
+            gamma = cp.float32(1.0)
+        r_vec = (gamma * inv_diag_g) * q
         for s_i, y_i, rho_i, a_i in zip(s_hist, y_hist, rho_hist, reversed(alphas)):
-            b_i = rho_i * float(cp.sum(y_i.astype(cp.float64) * r_vec.astype(cp.float64)).get())
-            r_vec = r_vec + cp.float32(a_i - b_i) * s_i
+            axpy((a_i - rho_i * dot(y_i, r_vec)).astype(cp.float32), s_i, r_vec)
         p_g = -r_vec
 
         active_lo = (x_g <= x_lo_g) & (grad_g > cp.float32(0.0))
         active_hi = (x_g >= x_hi_g) & (grad_g < cp.float32(0.0))
         p_g = cp.where(active_lo | active_hi, cp.float32(0.0), p_g)
 
-        pg = float(cp.sum(p_g.astype(cp.float64) * grad_g.astype(cp.float64)).get())
+        pg = float(dot(p_g, grad_g).get())
         if pg >= 0.0:
             s_hist.clear()
             y_hist.clear()
             rho_hist.clear()
             p_g = -inv_diag_g * grad_g
             p_g = cp.where(active_lo | active_hi, cp.float32(0.0), p_g)
-            pg = float(cp.sum(p_g.astype(cp.float64) * grad_g.astype(cp.float64)).get())
+            pg = float(dot(p_g, grad_g).get())
             if pg >= -1e-18:
                 stop_reason = "zero_proj_grad"
                 break
@@ -2465,7 +2604,7 @@ def _solve_map_wp13_gpu(
             x_new = cp.clip(x_g + cp.float32(alpha) * p_g, x_lo_g, x_hi_g)
             obj_new, grad_new, rms_u_new = eval_obj_grad_gpu(x_new, lam_luma)
             dx_actual = x_new - x_g
-            dg = float(cp.sum(grad_g.astype(cp.float64) * dx_actual.astype(cp.float64)).get())
+            dg = float(dot(grad_g, dx_actual).get())
             if obj_new <= obj + 1e-4 * min(dg, 0.0) + 1e-12:
                 accepted = True
                 break
@@ -2481,13 +2620,11 @@ def _solve_map_wp13_gpu(
 
         s = x_new - x_g
         y_diff = grad_new - grad_g
-        s_norm = float(np.sqrt(float(cp.sum(s.astype(cp.float64) ** 2).get())))
-        x_norm = float(np.sqrt(float(cp.sum(x_g.astype(cp.float64) ** 2).get()))) + 1e-8
-        rel_step = s_norm / x_norm
+        s_norm, x_norm, y_norm, sy = (float(v) for v in cp.stack([
+            dot(s, s), dot(x_g, x_g), dot(y_diff, y_diff), dot(s, y_diff)]).get())
+        s_norm, x_norm, y_norm = np.sqrt(s_norm), np.sqrt(x_norm) + 1e-8, np.sqrt(y_norm)
+        rel_step = float(s_norm / x_norm)
         rel_obj = abs(obj - obj_new) / max(abs(obj), 1e-12)
-
-        sy = float(cp.sum(s.astype(cp.float64) * y_diff.astype(cp.float64)).get())
-        y_norm = float(np.sqrt(float(cp.sum(y_diff.astype(cp.float64) ** 2).get())))
         if sy > 1e-10 * s_norm * y_norm:
             if len(s_hist) >= lbfgs_m:
                 s_hist.pop(0)

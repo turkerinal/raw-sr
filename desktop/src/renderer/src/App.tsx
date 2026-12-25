@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, resolveBase } from './api/client'
+import { api } from './api/client'
 import type {
   AnalyzeResponse,
   FrameInfo,
@@ -611,10 +611,7 @@ function useCapabilities(): Capabilities | null {
     let alive = true
     ;(async () => {
       try {
-        const base = await resolveBase()
-        const res = await fetch(`${base}/api/capabilities`)
-        if (!res.ok) return
-        const body = (await res.json()) as {
+        const body = (await api.capabilities()) as {
           opencl?: unknown
           cpu_count?: unknown
           opencl_device?: unknown

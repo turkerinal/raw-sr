@@ -6,6 +6,8 @@
 export interface DesktopBridge {
   /** TCP port the Python FastAPI backend is listening on. */
   backendPort(): Promise<number>
+  /** Secret the backend expects with every request. */
+  backendToken(): Promise<string>
   /** Native open dialog filtered to RAW files; resolves to chosen paths. */
   openRawFiles(): Promise<string[]>
   /** Native save dialog; resolves to a path or null when cancelled. */
@@ -23,6 +25,7 @@ declare global {
 
 export const IPC = {
   backendPort: 'desktop:backend-port',
+  backendToken: 'desktop:backend-token',
   openRawFiles: 'desktop:open-raw-files',
   saveFile: 'desktop:save-file',
   showItemInFolder: 'desktop:show-item-in-folder'

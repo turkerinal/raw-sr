@@ -6,10 +6,13 @@ Run:  python -m desktop.backend.server --port 8765
 from __future__ import annotations
 
 import argparse
+import hmac
 import math
 import os
+import re
 import sys
 import threading
+import time
 import warnings
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -96,11 +99,60 @@ MAX_SR_RATIO = 8.0
 REGISTRATION_MODES = ('homography', 'translation')
 
 app = FastAPI(title='raw_sr desktop backend', version='1.0.0')
-app.add_middleware(
+
+# --------------------------------------------------------------------------- #
+# Who may call this API. It reads RAW files and writes exports to any path the
+# user can write, so a web page open in the user's browser must not reach it.
+#
+# * The desktop shell puts a random token in the environment (not in argv, which
+#   every local user can read) and sends it with each request.
+# * Started by hand without a token, only pages served from this machine and
+#   non-browser clients (no Origin header) are accepted. 'null' (file:// pages,
+#   but also sandboxed iframes of any site) then does not count as local.
+# * The Host check stops DNS rebinding, where a foreign name resolves to
+#   127.0.0.1 and the browser regards the request as same-origin.
+TOKEN_ENV = 'RAW_SR_API_TOKEN'
+TOKEN_HEADER = 'x-raw-sr-token'
+_LOCAL_ORIGIN = r'https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?'
+_ALLOWED_HOSTS = {'localhost', '127.0.0.1', '[::1]'}
+
+
+def _refusal(host: str, origin: Optional[str], sent: Optional[str],
+             token: Optional[str], path: str) -> Optional[str]:
+    """Why a request is refused, or None when it may proceed."""
+    if re.sub(r':\d+$', '', host.lower()) not in _ALLOWED_HOSTS:
+        return 'Unexpected Host header'
+    if token:
+        if path == '/api/health':        # start-up probe, reveals nothing
+            return None
+        if not sent or not hmac.compare_digest(sent.encode(), token.encode()):
+            return 'Missing or wrong API token'
+    elif origin is not None and not re.fullmatch(_LOCAL_ORIGIN, origin):
+        return 'Requests from this origin are not allowed'
+    return None
+
+
+class _AccessGuard:
+    def __init__(self, app) -> None:
+        self.app = app
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope['type'] == 'http':
+            h = {k.decode('latin-1'): v.decode('latin-1') for k, v in scope['headers']}
+            why = _refusal(h.get('host', ''), h.get('origin'), h.get(TOKEN_HEADER),
+                           os.environ.get(TOKEN_ENV), scope['path'])
+            if why:
+                await JSONResponse(status_code=403, content={'detail': why})(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
+app.add_middleware(_AccessGuard)
+app.add_middleware(                      # outermost: answers preflights itself
     CORSMiddleware,
-    allow_origins=['*'],
-    allow_methods=['*'],
-    allow_headers=['*'],
+    allow_origin_regex=rf'null|file://|{_LOCAL_ORIGIN}',
+    allow_methods=['GET', 'POST'],
+    allow_headers=['content-type', TOKEN_HEADER],
 )
 manager = JobManager()
 
@@ -1310,11 +1362,33 @@ def _sample_lr(truth: np.ndarray, dx: float, dy: float,
     return cv2.remap(truth, ratio * (xs + dx), ratio * (ys + dy), cv2.INTER_LINEAR)
 
 
+def _exit_with_parent() -> None:
+    """Stop when the desktop shell is gone, even if it was killed.
+
+    A killed shell cannot stop its backend, which then keeps running unseen
+    with the GPU memory it holds.
+    """
+    parent = os.getppid()
+
+    def watch() -> None:
+        while os.getppid() == parent:
+            time.sleep(1.0)
+        os._exit(0)
+    threading.Thread(target=watch, name='parent-watch', daemon=True).start()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--host', default='127.0.0.1')
     args = parser.parse_args()
+    if args.host not in ('127.0.0.1', 'localhost', '::1'):
+        if not os.environ.get(TOKEN_ENV):
+            parser.error(f'--host {args.host} exposes this API to the network; '
+                         f'set {TOKEN_ENV} to a secret first')
+        _ALLOWED_HOSTS.add(args.host.lower())
+    if os.environ.get('RAW_SR_EXIT_WITH_PARENT') == '1':
+        _exit_with_parent()
     import uvicorn
     uvicorn.run(app, host=args.host, port=args.port, log_level='info')
 

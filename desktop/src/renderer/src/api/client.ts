@@ -15,13 +15,19 @@ import type {
 } from './types'
 
 let cachedBase: string | null = null
+let cachedToken: string | null = null
 
 async function resolveBase(): Promise<string> {
   if (cachedBase) return cachedBase
   const fallback = (import.meta.env.VITE_BACKEND_URL as string | undefined) ?? 'http://127.0.0.1:8765'
   if (typeof window !== 'undefined' && window.desktop) {
     try {
-      const port = await window.desktop.backendPort()
+      // Both before caching: a parallel call must not see a base without token.
+      const [port, token] = await Promise.all([
+        window.desktop.backendPort(),
+        window.desktop.backendToken()
+      ])
+      cachedToken = token
       cachedBase = `http://127.0.0.1:${port}`
       return cachedBase
     } catch {
@@ -35,8 +41,11 @@ async function resolveBase(): Promise<string> {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const base = await resolveBase()
   const res = await fetch(`${base}${path}`, {
-    headers: { 'Content-Type': 'application/json' },
-    ...init
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      ...(cachedToken ? { 'X-Raw-SR-Token': cachedToken } : {})
+    }
   })
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`
@@ -53,6 +62,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   health: () => request<{ status: string; version: string }>('/api/health'),
+
+  capabilities: () => request<Record<string, unknown>>('/api/capabilities'),
 
   addFiles: (paths: string[]) =>
     request<FilesResponse>('/api/session/files', {
@@ -93,5 +104,3 @@ export const api = {
       body: JSON.stringify({ paths, threshold_ratio: thresholdRatio })
     })
 }
-
-export { resolveBase }

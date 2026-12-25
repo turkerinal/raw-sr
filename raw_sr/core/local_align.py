@@ -376,8 +376,13 @@ def estimate_local_displacement(ref_green: np.ndarray,
         dx_sm = np.zeros_like(dx_g)
         dy_sm = np.zeros_like(dy_g)
 
-    # Clamp magnitude
+    # A tile measures to a few hundredths of a pixel. Below that the "shift" is
+    # interpolation bias, and applying it blurs an already exact registration.
     mag = np.hypot(dx_sm, dy_sm)
+    real = np.clip((mag - 0.05) / 0.05, 0.0, 1.0).astype(np.float32)
+    dx_sm, dy_sm = dx_sm * real, dy_sm * real
+
+    # Clamp magnitude
     over = mag > max_shift
     if np.any(over):
         scale = np.float32(max_shift) / np.maximum(mag[over], 1e-6)

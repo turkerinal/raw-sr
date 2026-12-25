@@ -50,6 +50,8 @@ def load_preview_linear(path: str, half_size: bool = True
     with rawpy.imread(path) as raw:
         full_h = int(raw.sizes.height)
         full_w = int(raw.sizes.width)
+        if int(raw.sizes.flip) & 4:      # EXIF 90 deg: postprocess turns its output
+            full_h, full_w = full_w, full_h
         rgb16 = raw.postprocess(
             output_bps=16,
             gamma=(1, 1),

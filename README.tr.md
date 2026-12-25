@@ -26,8 +26,8 @@ raw-sr bunun tersini yapar. Elde çekilmiş bir RAW serisi, aynı sahnenin birbi
 
 ## Neler yapar
 
-- Elde çekilmiş RAW serisini (DNG, CR2, NEF, ARW ve LibRaw biçimleri) alt-piksel doğrulukla hizalar (faz korelasyonu + ECC homografi).
-- 2×'te Bayer örnekleme, optik bulanıklık ve renk matrisini birlikte çözen ileri-model MAP süper çözünürlük kullanır; GPU yoksa ya da 3×/4×'te drizzle birleştirme.
+- Elde çekilmiş RAW serisini (DNG, CR2, NEF, ARW ve LibRaw biçimleri) alt-piksel doğrulukla hizalar (öznitelik, yıldız ve faz korelasyonu adayları ham yeşil piksellerde inceltilir, sonra ileri model üzerinden yeniden hizalanır).
+- 2×, 3× ve 4×'te Bayer örnekleme, optik bulanıklık ve renk matrisini birlikte çözen ileri-model MAP süper çözünürlük kullanır; CUDA GPU yoksa ya da kesirli ölçekte drizzle birleştirme.
 - İsteğe bağlı klasik (nöral olmayan) RL-TV dekonvolüsyon + starlet dalgacık keskinleştirme.
 - Kare başına uyum puanı (ZNCC), hizalama kalitesi ve hareket yeterliliği uyarıları gösterir; uyumsuz kareleri otomatik eler.
 - 16-bit doğrusal ana TIFF ve görünüm eğrisi işlenmiş TIFF dışa aktarır.
@@ -37,7 +37,7 @@ raw-sr bunun tersini yapar. Elde çekilmiş bir RAW serisi, aynı sahnenin birbi
 
 Elde çekilmiş bir RAW fotoğraf serisini birleştirerek **gerçek uzamsal çözünürlük artışı** ve gürültü azaltımı sağlayan masaüstü uygulaması — tek bir kareyi yapay olarak yumuşatan ya da halüsinasyon üreten bir araç değil.
 
-Tamamen klasik bilgisayarlı görü ve sinyal işleme (OpenCV + NumPy + rawpy/LibRaw) kullanır: faz korelasyonu + ECC ile alt-piksel homografi hizalaması, 2×'te Bayer örnekleme + optik bulanıklık + renk matrisini birlikte çözen ileri-model MAP süper çözünürlük (GPU yoksa ya da 3×/4×'te drizzle birleştirme) ve isteğe bağlı klasik (nöral olmayan) RL-TV dekonvolüsyon + starlet dalgacık keskinleştirme. Yapay sinir ağı veya eğitilmiş model içermez.
+Tamamen klasik bilgisayarlı görü ve sinyal işleme (OpenCV + NumPy + rawpy/LibRaw) kullanır: gürbüz alt-piksel homografi hizalaması, 2×/3×/4×'te Bayer örnekleme + optik bulanıklık + renk matrisini birlikte çözen ileri-model MAP süper çözünürlük (CUDA GPU yoksa ya da kesirli ölçekte drizzle birleştirme) ve isteğe bağlı klasik (nöral olmayan) RL-TV dekonvolüsyon + starlet dalgacık keskinleştirme. Yapay sinir ağı veya eğitilmiş model içermez.
 
 ## Hızlı başlangıç
 
@@ -53,7 +53,7 @@ cd raw-sr
 
 **Linux AppImage (kurulum gerektirmez):** Releases sayfasından `raw-sr-<sürüm>-x86_64.AppImage` dosyasını indirin, çalıştırılabilir yapın (`chmod +x` ya da *Özellikler → Çalıştırılmasına izin ver*) ve çift tıklayın. Kendi Python'unu ve kütüphanelerini içerir (~280 MB); her makinede klasik CPU yoluyla çalışır. NVIDIA GPU varsa terminalden bir kez `./raw-sr-<sürüm>-x86_64.AppImage --install-gpu` çalıştırın: sürücünüze uygun CuPy'yi indirir (~2 GB, `~/.local/share/raw-sr/gpu-site` içine) ve 2× işler artık MAP çözücüyü kullanır. AppImage'ı kendiniz derlemek için: `scripts/build_appimage.sh`.
 
-**NVIDIA GPU (2× için önerilir):** 2× varsayılanı olan MAP çözücü [CuPy](https://cupy.dev) ister; doğru paket CUDA sürümünüze bağlı olduğu için otomatik kurulmaz. Projenin ortamına kurun, ör. `venv/bin/pip install "cupy-cuda13x[ctk]"` (CUDA 13) ya da `venv/bin/pip install "cupy-cuda12x[ctk]"` (CUDA 12). CuPy ya da NVIDIA GPU yoksa her şey yine çalışır, ama `fusion="auto"` MAP yerine klasik `demosaic_drizzle` yolunu kullanır.
+**NVIDIA GPU (önerilir):** 2×/3×/4× varsayılanı olan MAP çözücü [CuPy](https://cupy.dev) ister; doğru paket CUDA sürümünüze bağlı olduğu için otomatik kurulmaz. Projenin ortamına kurun, ör. `venv/bin/pip install "cupy-cuda13x[ctk]"` (CUDA 13) ya da `venv/bin/pip install "cupy-cuda12x[ctk]"` (CUDA 12). CuPy ya da NVIDIA GPU yoksa her şey yine çalışır, ama `fusion="auto"` MAP yerine klasik `demosaic_drizzle` yolunu kullanır.
 
 ## Masaüstü uygulaması
 
@@ -103,7 +103,7 @@ Aşağıdaki görüntüler uygulamanın gerçek ekran görüntüleridir (tam ekr
 Dürüst yanıt: **odak 2× oranındadır.** Elde çekilmiş bir seriden ne kadar gerçek çözünürlük kazanılacağı fiziksel olarak **kare sayısına** ve **alt-piksel çeşitliliğine** bağlıdır:
 
 - **8–9 karelik kısa seriler** 2× ızgaranın (4 alt-piksel kutusu) 3–4'ünü doldurabilir; ancak 4× ızgarada (16 alt-piksel kutusu) yalnızca **5–7 kutu** dolar (`docs/AUDIT_C11.md`). Bu yüzden **2× varsayılan ve önerilen orandır**; **3× ve 4× deneyseldir** ve gerçek kazanç için **20–40 karelik seriler** önerilir.
-- **2×'te varsayılan MAP, optik bulanıklığı ileri modelde kendisi geri çözer;** ek keskinleştirme gerekmez ve önerilmez (sentetik GT `37,2 → 30,2 dB` düşer). Eski yolda (`demosaic_drizzle`, 3×/4× ve GPU'suz makine) görünür netlik, temiz SR ana karesinin üzerine uygulanan **klasik iyileştirmeden** gelir.
+- **Varsayılan MAP, optik bulanıklığı ileri modelde kendisi geri çözer;** ek keskinleştirme gerekmez ve önerilmez (sentetik GT `37,2 → 30,2 dB` düşer). Eski yolda (`demosaic_drizzle`, kesirli ölçekler ve GPU'suz makine) görünür netlik, temiz SR ana karesinin üzerine uygulanan **klasik iyileştirmeden** gelir.
 
 <details>
 <summary><b>Ölçüm tabloları ve sentetik yer-gerçeği sonuçları</b></summary>
@@ -128,16 +128,17 @@ Bilinen optik PSF + Bayer mozaik + Poisson/okuma gürültüsü modelinde (ISO 12
 
 - **Klasik iyileştirme (`raw_sr/core/enhance.py`, WP2):** 2×'te MTF50 **+%66,8** ve sensör yer-gerçeğine göre GT PSNR **+3,61 dB** (`30,22 → 33,83 dB`); 4×'te MTF50 **+%44,8** ve GT PSNR **+3,01 dB** (`30,42 → 33,44 dB`), sıfır düz-alan gürültü artışı.
 - **Doğrudan Bayer CFA çekirdek regresyonu (`fusion="cfa_kr"`, WP1 — deneysel isteğe bağlı):** Sentetik hedefte 2×'te **+3,64 dB** (IBP=1) / **+4,22 dB** (IBP=0) ve 4×'te **+4,14 dB** kazanç sağlar; ancak gerçek veride renk matrisi farkı ve hız nedeniyle henüz varsayılan değildir (`demosaic_drizzle` varsayılan kalır).
-- **İleri-model MAP SR (`fusion="map"`, WP8/WP11/WP12 — ilk sürüm, şimdi `map_mode="legacy"`):** Bayer örnekleme, optik bulanıklık ve kamera renk matrisi tek bir ileri modelde çözülür. Renk-adil son kıyasta (`docs/WP12_FINAL_COMPARISON.md`) sentetik GT'de **+7..+8 dB** (`30,22 → 37,20 dB`), test kartı benzetiminde **+3,5 dB** ve Siemens yıldızı f50 `0,350 → 0,418`; renk-adil gerçek held-out ölçütünde 5 serinin 4'ünde önde (`own9` −0,27 dB). Varsayılan `fusion="auto"`: 2×'te CUDA GPU varsa ve bölge bellek sınırının altındaysa MAP, yoksa `demosaic_drizzle`. 3×/4× `demosaic_drizzle` kalır.
-- **Gerçek lens bulanıklığını çözen MAP (`map_mode="wp13"`, WP13/WP15 — 2×'te varsayılan):** İlk MAP sürümü ileri modelde yalnız piksel açıklığını içeriyordu; gerçek seride lens bulanıklığı (ölçülen σ `0,4–1,1` LR px) çözülmediği için görüntü yumuşak kalıyordu. Yeni sürüm lens bulanıklığını her kanal için seriden ölçer (tek referans kare ve birleşik görüntü kestirimlerinden küçüğü; yeterli kenar yoksa `0,35`), Poisson-Gauss gürültü modeli, L-BFGS çözücü, Huber-TV, renk ve Nyquist önselleriyle çözer; kareler arası uyumsuzluk (paralaks, parlak yansıma) olan yerlerde taşmayı yerel bir sınırla bastırır. Sentetik sahnede eski varsayılan + iyileştirmeden **+1,0 / +1,4 / +1,9 dB** (lens σ `0,35 / 0,60 / 0,90`); dört yayımlanabilir gerçek seride renk kayması `< %1`, kenar taşması eski yol + iyileştirmenin en fazla `1,3×`'ü, düz alan gürültüsü daha düşük. Önceki sürüm `map_mode="legacy"` ile seçilebilir. GPU'suz makinede `fusion="auto"` yine `demosaic_drizzle` kullanır (CPU'da MAP yaklaşık 13 dakika sürer). Klasik SR yöntemleri taraması ve isteğe bağlı PnP çözücü: `docs/WP14_RESEARCH.md`, `docs/WP14_PNP_SR.md`.
+- **İleri-model MAP SR (`fusion="map"`, WP8/WP11/WP12 — ilk sürüm, şimdi `map_mode="legacy"`):** Bayer örnekleme, optik bulanıklık ve kamera renk matrisi tek bir ileri modelde çözülür. Renk-adil son kıyasta (`docs/WP12_FINAL_COMPARISON.md`) sentetik GT'de **+7..+8 dB** (`30,22 → 37,20 dB`), test kartı benzetiminde **+3,5 dB** ve Siemens yıldızı f50 `0,350 → 0,418`; renk-adil gerçek held-out ölçütünde 5 serinin 4'ünde önde (`own9` −0,27 dB). Varsayılan `fusion="auto"`: 2×/3×/4×'te CUDA GPU varsa ve bölge bellek sınırının altındaysa MAP, yoksa `demosaic_drizzle`.
+- **Hassas MAP (`map_mode="precise"`, WP17 — CUDA GPU ile 2×/3×/4×'te varsayılan):** Aşağıdaki çözücüye ileri model üzerinden yeniden hizalama, hareketli ya da örtülen alanların kare bazında elenmesi, derinliğe duyarlı akış ve seri içi çapraz doğrulama ekler. Birleştirmede kullanılmayan gerçek karelerde 2×'te drizzle'dan dört seride **+2,73 / +1,48 / +0,83 / +0,15 dB** iyi, içinden bir kişinin yürüdüğü `own9` serisinde **1,78 dB kötü** puan alır (o alan çıkarılınca drizzle ile başa baş). Daha uzun sürer: 1024 px bölge yaklaşık 40 sn. Ayrıntı ve sınırlar: [`docs/WP17_PRECISION.md`](docs/WP17_PRECISION.md).
+- **Gerçek lens bulanıklığını çözen MAP (`map_mode="wp13"`, WP13/WP15 — önceki varsayılan):** İlk MAP sürümü ileri modelde yalnız piksel açıklığını içeriyordu; gerçek seride lens bulanıklığı (ölçülen σ `0,4–1,1` LR px) çözülmediği için görüntü yumuşak kalıyordu. Yeni sürüm lens bulanıklığını her kanal için seriden ölçer (tek referans kare ve birleşik görüntü kestirimlerinden küçüğü; yeterli kenar yoksa `0,35`), Poisson-Gauss gürültü modeli, L-BFGS çözücü, Huber-TV, renk ve Nyquist önselleriyle çözer; kareler arası uyumsuzluk (paralaks, parlak yansıma) olan yerlerde taşmayı yerel bir sınırla bastırır. Sentetik sahnede eski varsayılan + iyileştirmeden **+1,0 / +1,4 / +1,9 dB** (lens σ `0,35 / 0,60 / 0,90`); dört yayımlanabilir gerçek seride renk kayması `< %1`, kenar taşması eski yol + iyileştirmenin en fazla `1,3×`'ü, düz alan gürültüsü daha düşük. Önceki sürüm `map_mode="legacy"` ile seçilebilir. GPU'suz makinede `fusion="auto"` yine `demosaic_drizzle` kullanır (CPU'da MAP yaklaşık 13 dakika sürer). Klasik SR yöntemleri taraması ve isteğe bağlı PnP çözücü: `docs/WP14_RESEARCH.md`, `docs/WP14_PNP_SR.md`.
 - **MAP çıktısına ek keskinleştirme uygulanmaz:** MAP bulanıklığı zaten geri çözer; WP2 keskinleştirmesi üstüne binince sentetik GT `37,20 → 30,23 dB` düşer (güç 0,05'te bile `32,9 dB`). Masaüstü arka ucunun "enhanced" dışa aktarması MAP ana karesinde varsayılan olarak hiçbir şey değiştirmez; açık `enhance_strength` verilirse uygulanır.
 
 </details>
 
 ## Sınırlar (dürüst özet)
 
-- **Yalnız sabit sahne + hareketli kamera.** Hareketli nesneler hayaletlenir.
-- **2× önerilir; 3×/4× deneyseldir.** Kısa 8–9 karelik seriler 4× ızgaranın alt-piksel örneklerini dolduramaz; yüksek oranlar için 20–40 kare önerilir.
+- **Yalnız sabit sahne + hareketli kamera.** MAP yolunda hareketli nesneler çoğunlukla hayaletlenmeden tek kez görünür ama çözünürlük kazanmaz; drizzle yolunda hayaletlenme olabilir.
+- **2× önerilir; 3×/4× deneyseldir.** 3×/4× artık MAP kullanır ve dört gerçek serinin üçünde drizzle'dan ölçülür biçimde iyidir, ama kısa 8–9 karelik seriler 4× ızgaranın alt-piksel örneklerini dolduramaz; yüksek oranlar için 20–40 kare önerilir.
 - **Giriş ROI sınırı `2048 × 2048` pikseldir.** Tam sensör döşeme (tiling) yolu henüz yoktur; bellek bütçesi otomatik korunur.
 - **`cfa_kr` (doğrudan Bayer CFA) deneyseldir.** Sentetik hedefte +3,6 dB kazanç verir; gerçek veride renk matrisi ve hız iyileştirmesi tamamlanana kadar isteğe bağlıdır (`fusion="cfa_kr"`).
 
@@ -203,6 +204,8 @@ venv/bin/pip install -r requirements-dev.txt
 venv/bin/python -m pytest -q
 ```
 
+Testlerin çalıştırıldığı bağımlılık sürümlerini birebir kurmak için `pip install` komutuna `-c constraints.txt` ekleyin.
+
 Kapsamlı test paketi (`tests/` + `desktop/backend/tests/`) gerçek seri olmadığında ilgili testleri temiz biçimde atlar (`RAW_SR_TEST_DATA=/yol/seri` ile gerçek seri testleri etkinleştirilir).
 
 </details>
@@ -217,6 +220,7 @@ Kapsamlı test paketi (`tests/` + `desktop/backend/tests/`) gerçek seri olmadı
 | [`docs/WP1_CFA_KR.md`](docs/WP1_CFA_KR.md) | Doğrudan Bayer CFA çekirdek regresyonu (`cfa_kr`) ve pozlama aykırı kare koruması |
 | [`docs/WP2_ENHANCE.md`](docs/WP2_ENHANCE.md) | Klasik RL-TV + starlet çözünürlük iyileştirme (`raw_sr/core/enhance.py`) |
 | [`docs/HDRPLUS_EVAL.md`](docs/HDRPLUS_EVAL.md) | Halka açık HDR+ veri kümesi (CC-BY-SA) üzerinde bağımsız değerlendirme |
+| [`docs/WP17_PRECISION.md`](docs/WP17_PRECISION.md) | Güncel varsayılan: hassas hizalama ve MAP, ölçümler ve sınırlar |
 | [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md) | Kabul ölçütleri ve `PASS/FAIL/N-A` yöntemi |
 | [`docs/BENCHMARK.md`](docs/BENCHMARK.md) | Performans, bellek ve doğruluk ölçümleri |
 | [`docs/IBP_AND_HELDOUT.md`](docs/IBP_AND_HELDOUT.md) | IBP ve dürüst held-out metriği ayrıntıları |
