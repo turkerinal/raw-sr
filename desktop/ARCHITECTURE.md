@@ -1,70 +1,48 @@
-# raw_sr Desktop — Architecture & Frozen Interface Contract
+# raw-sr Desktop Architecture
 
 Modern desktop UI for `raw_sr` (RAW multi-frame super-resolution).
 
-**Stack:** Electron (main/preload) + React + TypeScript + Vite (renderer) +
-Python **FastAPI** backend that wraps the existing, unchanged `raw_sr.core`
-super-resolution engine.
+The Vite React/TypeScript renderer invokes commands directly in Tauri v2.
+`src-tauri/src/main.rs` registers the commands implemented by `processing.rs`
+and manages their shared `AppState`. Processing uses the Rust crate in
+`engine/`. The Python implementation in `backend/` remains the migration
+reference.
 
-The Python core (`raw_sr/core/*`) is **not** modified by this work. The old
-PySide6 UI (`raw_sr/ui/*`, `raw_sr/main.py`) is left in place as a fallback but
-is no longer the primary UI.
+## Processing IPC
 
-```
-┌──────────────────────── Electron app ────────────────────────┐
-│  main process (Node)                                         │
-│    • spawns the Python backend on a free port                │
-│    • native open/save dialogs (IPC)                          │
-│    • BrowserWindow                                           │
-│  renderer (React + TS)  ──HTTP──►  127.0.0.1:<port>          │
-│                                      FastAPI backend         │
-│                                        • loads RAW, jobs     │
-│                                        • calls raw_sr.core   │
-└──────────────────────────────────────────────────────────────┘
-```
+The TypeScript client is [`src/renderer/src/api/client.ts`](src/renderer/src/api/client.ts).
+Response DTOs live in [`src/renderer/src/api/types.ts`](src/renderer/src/api/types.ts).
+Each processing command receives one argument named `body`:
 
-## Directory layout (ownership)
+| `invoke` command | `body` |
+| --- | --- |
+| `health`, `capabilities` | `{}` |
+| `add_files` | `{ paths }` |
+| `analyze` | `{ paths, target_roi?, search_area?, sr_ratio, k_threshold? }` |
+| `process` | `{ paths, target_roi?, sr_ratio, registration?, exclude?, use_opencl?, robust_fusion?, memory_budget_bytes? }` |
+| `job_status`, `cancel`, `result` | `{ job_id }` |
+| `render` | `{ job_id, view_transform }` |
+| `export` | `{ job_id, kind, output_path, view_transform? }` |
+| `quality` | `{ paths, threshold_ratio? }` |
 
-```
-desktop/
-  ARCHITECTURE.md            # this file (frozen contract)
-  package.json               # electron + vite + react
-  electron.vite.config.ts
-  tsconfig*.json
-  electron-builder.yml       # packaging
-  src/
-    shared/ipc.ts            # shared IPC + DTO types
-    main/index.ts            # Electron main
-    preload/index.ts         # preload / contextBridge
-    renderer/
-      index.html
-      src/
-        main.tsx
-        App.tsx              # wiring + layout
-        styles/global.css    # design tokens / theme
-        api/types.ts         # DTOs shared with backend
-        api/client.ts        # HTTP client
-        ui/                  # design-system primitives
-        features/
-          files/             # names-only list + validation
-          roi/               # zoomable ROI/search editing
-          process/           # SR ratio + controls
-          result/            # alignment, before/after, view
-  backend/
-    requirements.txt         # fastapi, uvicorn
-    __init__.py
-    server.py                # FastAPI app
-    jobs.py                  # job manager/threads
-    imaging.py               # ndarray -> PNG data URL
-    session.py               # loaded-frame cache
-```
+The wire fields retain the Python DTO names, including `use_opencl` for the GPU
+preference (`null` = Auto, `true` = On, `false` = Off). The renderer converts
+rejected calls into `Error` messages for its toasts. Job progress and result
+validation, RAW decoding, and TIFF writing are handled in Rust.
 
-The exported signatures of the shared files (`shared/ipc.ts`, `api/`, `ui/`) are
-the integration surface: build against them, do not change them casually.
+## Native shell
+
+[`src/renderer/src/native.ts`](src/renderer/src/native.ts) uses the Tauri dialog and
+opener plugins. File picks and native file drops feed the same import handler.
+The renderer supplies English or Turkish strings to the dialogs and window title.
+Window controls use the Tauri API on Linux and Windows; macOS has a system frame.
+Capabilities and command permissions are local to the `main` window. Linux
+AppImage menu installation and refresh are implemented in
+[`src-tauri/src/menu_entry.rs`](src-tauri/src/menu_entry.rs).
 
 ---
 
-## Python backend HTTP API (base `http://127.0.0.1:<port>`)
+## Legacy Python reference: HTTP API (base `http://127.0.0.1:<port>`)
 
 All requests/responses JSON unless noted. Errors: `{ "detail": "..." }` with a
 non-2xx status.
@@ -74,14 +52,13 @@ non-2xx status.
 The backend can read RAW files and write exports, so it must not answer web
 pages or other machines.
 
-- Electron creates a random token at every launch, passes it to the backend in
-  `RAW_SR_API_TOKEN`, and the UI sends it as the `x-raw-sr-token` header. With a
-  token set, API requests without it get 403.
+- An HTTP caller can pass a token to the backend in `RAW_SR_API_TOKEN` and send
+  it as the `x-raw-sr-token` header. With a token set, API requests without it
+  get 403.
 - Without a token (backend started by hand for development), only requests from
   local origins are accepted. The `Host` header is checked in both cases.
 - `--host` with a non-loopback address is refused unless a token is set.
-- With `RAW_SR_EXIT_WITH_PARENT=1` (set by Electron) the backend exits when its
-  parent process dies, so a crashed window leaves no Python process behind.
+- With `RAW_SR_EXIT_WITH_PARENT=1` the backend exits when its parent process dies.
 
 ### `GET /api/health`
 `200 { "status": "ok", "version": "1.0.0" }`
@@ -118,16 +95,16 @@ interface EngineStatus {
 ```
 
 This exists because the auto gate is silent and machine-specific: pyopencl may
-be missing in the interpreter Electron picked (`RAW_SR_PYTHON`), no GPU device
+be missing in the selected Python interpreter, no GPU device
 may exist, or the one-time scatter-vs-CPU calibration (`gpu_scatter_beneficial`,
 a wall-clock comparison with a 5% margin) may measure the CPU faster — the
 documented outcome on some laptop GPUs, and *load-sensitive* (transient GPU
 contention at launch can flip it, and the verdict is cached for the process's
 lifetime). `engine_status` turns that invisible decision into a nameable cause;
-the renderer's GPU (OpenCL) control shows `gate_reason` + `python_executable`
-in its tooltip when the verdict is CPU.
+the former renderer's OpenCL tooltip used `gate_reason` and `python_executable`
+when the verdict was CPU.
 
-The renderer's "GPU (OpenCL)" Auto/On/Off control shows a ✓/— hint from this
+The former renderer's "GPU (OpenCL)" Auto/On/Off control showed a ✓/— hint from this
 endpoint (device name in the tooltip) . The selection maps to `use_opencl` on
 `POST /api/process`:
 `auto → null` (core auto-detects), `on → true`, `off → false`. The backend
@@ -426,7 +403,7 @@ Body:
 ```ts
 { "job_id": string,
   "kind": "master" | "baked",
-  "output_path": string,                 // chosen via Electron save dialog
+  "output_path": string,
   "view_transform"?: { gamma: number; brightness: number; contrast: number } }
 ```
 `200 { "output_path": string }`
@@ -477,24 +454,6 @@ live in `desktop/backend/server.py` / `jobs.py`.
   keep rendering recent history; only the heavy **export** path notices an
   eviction, with a graceful `409`. Cancelled/errored jobs drop heavy arrays
   immediately (they never serve a result).
-
----
-
-## Electron IPC (`window.desktop`, via preload contextBridge)
-
-```ts
-interface DesktopBridge {
-  backendPort(): Promise<number>;
-  openRawFiles(): Promise<string[]>;          // native open dialog, RAW filter
-  saveFile(defaultName: string): Promise<string | null>;
-  showItemInFolder(path: string): Promise<void>;
-  isElectron: true;
-}
-```
-`src/shared/ipc.ts` declares `DesktopBridge` and `window.desktop` typing.
-Frontend must degrade gracefully if `window.desktop` is missing (plain browser
-dev): `openRawFiles` falls back to a hidden `<input type="file">` is NOT
-required; instead show a message. `saveFile` falls back to a prompt.
 
 ---
 
@@ -591,31 +550,11 @@ interface ZoomPanViewProps {
 
 ---
 
-## Launch diagnostics (`run.sh`)
-
-`run.sh` prints a short launch summary after the venv is ready, before any
-dependency-install or Electron launch work:
-
-```
-==> Launch summary
-    python:   <interpreter>              # RAW_SR_PYTHON if set, else repo venv
-    pyopencl: OK | MISSING (<error>)     # MISSING also prints the pip fix command
-    opencl:   <device> | none (…)
-```
-
-It is diagnostic only — a missing pyopencl warns and the app still runs on the
-CPU. Set `RAW_SR_PREFLIGHT_ONLY=1` to print this summary and exit without
-launching (used by the backend test suite and handy for "is my GPU seen?").
-
----
-
 ## Verification bar
 
+- `npm test` exercises IPC argument shapes, native dialog calls and the React shell.
 - `npm run typecheck` clean.
-- `npm run build` succeeds.
-- Backend: `python -m pytest desktop/backend/tests -q` and
-  `GET /api/health` responds.
-- End-to-end: `desktop/scripts/e2e-smoke.mjs` boots the backend
-  against a synthetic/mock burst, drives the API, asserts every SPEC §10 feature
-  path returns data. The synthetic DNG-free path uses `scripts/smoke.py`-style
-  synthetic frames exposed via a `/api/dev/synthetic` helper.
+- `npm run build` produces renderer assets.
+- `cargo test --manifest-path src-tauri/Cargo.toml` exercises the Rust shell.
+- `npm run test:e2e` drives the built Tauri WebView through `tauri-driver` and
+  processes the synthetic DNG fixtures through the real Rust engine.

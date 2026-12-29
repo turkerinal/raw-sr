@@ -1,4 +1,3 @@
-/* raw_sr desktop — dark, modern design system. Tokens first, then primitives. */
 
 :root {
   color-scheme: dark;
@@ -55,16 +54,13 @@ h3 { font-size: 13px; }
 p { margin: 0; }
 a { color: var(--accent); }
 
-/* ---------- layout ---------- */
 .app-shell { display: flex; flex-direction: column; height: 100%; }
 .app-header {
   display: flex; align-items: center; gap: 14px;
   padding: 10px 20px; border-bottom: 1px solid var(--border);
   background: var(--bg-elev);
-  /* The header is the title bar: empty areas move the window. */
-  -webkit-app-region: drag; user-select: none;
+  user-select: none;
 }
-.app-header button, .header-control, .engine-status { -webkit-app-region: no-drag; }
 .app-header .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .app-header .brand-mark { width: 34px; height: 34px; flex: none; }
 .app-header .brand-text { min-width: 0; }
@@ -111,7 +107,6 @@ a { color: var(--accent); }
 .window-controls button:hover { background: var(--border); color: var(--text); }
 .window-controls button.window-controls__close:hover { background: var(--bad); color: #fff; }
 .window-controls button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-/* Without a system frame a dark window would melt into a dark desktop. */
 .has-window-edge::after {
   content: ''; position: fixed; inset: 0; z-index: 100; pointer-events: none;
   border: 1px solid var(--border-strong);
@@ -124,7 +119,6 @@ a { color: var(--accent); }
   .segmented button { padding: 3px 7px; }
 }
 
-/* Narrow window: the frame list has its own add button; keep room to grab the bar. */
 @media (max-width: 1100px) {
   .app-header > .btn--primary { display: none; }
 }
@@ -136,6 +130,15 @@ a { color: var(--accent); }
 }
 .menu-prompt > span { flex: 1; }
 
+.file-drop {
+  display: grid; place-items: center; position: fixed; inset: 0; z-index: 90;
+  background: rgb(14 17 22 / .8); pointer-events: none;
+}
+.file-drop > span {
+  padding: 22px 34px; border: 2px dashed var(--accent); border-radius: var(--radius-lg);
+  background: var(--panel); font-size: 18px; font-weight: 650;
+}
+
 .app-body { flex: 1; display: grid; grid-template-columns: 360px 1fr; min-height: 0; }
 .app-body .col { min-height: 0; overflow-y: auto; padding: var(--gap-lg); }
 .app-body .col--left { border-right: 1px solid var(--border); background: var(--bg-elev); }
@@ -146,7 +149,6 @@ a { color: var(--accent); }
 .row--between { justify-content: space-between; }
 .grow { flex: 1; }
 
-/* ---------- card ---------- */
 .card {
   background: var(--panel); border: 1px solid var(--border);
   border-radius: var(--radius-lg); padding: 16px; box-shadow: var(--shadow);
@@ -155,7 +157,6 @@ a { color: var(--accent); }
 .card__title { font-size: 13px; font-weight: 650; color: var(--text); text-transform: uppercase; letter-spacing: 0.06em; }
 .card__title .hint { text-transform: none; letter-spacing: 0; color: var(--muted); font-weight: 400; margin-left: 8px; }
 
-/* ---------- button ---------- */
 .btn {
   appearance: none; border: 1px solid var(--border-strong); background: var(--panel-2);
   color: var(--text); border-radius: var(--radius-sm); padding: 8px 14px;
@@ -180,7 +181,6 @@ a { color: var(--accent); }
 }
 .icon-btn:hover { background: var(--panel-2); color: var(--text); }
 
-/* ---------- fields ---------- */
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field__label { font-size: 12px; color: var(--muted); font-weight: 550; }
 .field__hint { font-size: 11px; color: var(--faint); }
@@ -193,7 +193,6 @@ a { color: var(--accent); }
 .numberfield { display: flex; align-items: center; gap: 8px; }
 .numberfield input { font-family: var(--mono); }
 
-/* ---------- slider ---------- */
 .slider { display: flex; flex-direction: column; gap: 4px; }
 .slider__top { display: flex; justify-content: space-between; font-size: 12px; }
 .slider__label { color: var(--muted); font-weight: 550; }
@@ -207,7 +206,6 @@ input[type='range']::-webkit-slider-thumb {
   background: var(--accent); cursor: pointer; border: 2px solid var(--bg-elev);
 }
 
-/* ---------- toggle ---------- */
 .toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 12px; color: var(--muted); }
 .toggle input { display: none; }
 .toggle__track { width: 34px; height: 20px; border-radius: 999px; background: var(--border-strong); position: relative; transition: background .15s; }
@@ -215,7 +213,6 @@ input[type='range']::-webkit-slider-thumb {
 .toggle input:checked + .toggle__track { background: var(--accent); }
 .toggle input:checked + .toggle__track .toggle__thumb { transform: translateX(14px); }
 
-/* ---------- tabs ---------- */
 .tabs { display: inline-flex; gap: 4px; background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 3px; }
 .tabs button {
   appearance: none; border: none; background: transparent; color: var(--muted); font: inherit;
@@ -223,7 +220,6 @@ input[type='range']::-webkit-slider-thumb {
 }
 .tabs button.is-active { background: var(--panel-2); color: var(--text); }
 
-/* ---------- progress ---------- */
 .progress { width: 100%; height: 8px; border-radius: 6px; background: var(--bg); overflow: hidden; border: 1px solid var(--border); }
 .progress__fill { height: 100%; background: linear-gradient(90deg, var(--accent), #8b5cf6); transition: width .2s; }
 .progress__fill--indeterminate { width: 40% !important; animation: indet 1.1s ease-in-out infinite; }
@@ -236,7 +232,6 @@ input[type='range']::-webkit-slider-thumb {
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---------- badge ---------- */
 .badge {
   display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 600;
   padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border-strong);
@@ -246,13 +241,11 @@ input[type='range']::-webkit-slider-thumb {
 .badge--warn { color: var(--warn); border-color: rgba(240, 180, 41, .4); background: rgba(240, 180, 41, .1); }
 .badge--bad { color: var(--bad); border-color: rgba(239, 83, 80, .4); background: rgba(239, 83, 80, .1); }
 
-/* ---------- empty ---------- */
 .empty { text-align: center; color: var(--muted); padding: 36px 16px; }
 .empty__icon { font-size: 30px; opacity: .5; margin-bottom: 8px; }
 .empty__title { color: var(--text); font-weight: 600; }
 .empty__hint { font-size: 12px; margin-top: 4px; }
 
-/* ---------- toast ---------- */
 .toast-host { position: fixed; right: 18px; bottom: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 50; }
 .toast {
   background: var(--panel-2); border: 1px solid var(--border-strong); border-left: 3px solid var(--accent);
@@ -261,14 +254,12 @@ input[type='range']::-webkit-slider-thumb {
 .toast--error { border-left-color: var(--bad); }
 .toast--ok { border-left-color: var(--ok); }
 
-/* ---------- warning banner (SPEC §10, always visible) ---------- */
 .warning-banner {
   display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px;
   background: rgba(240, 180, 41, .09); border: 1px solid rgba(240, 180, 41, .35);
   border-radius: var(--radius); color: #f4d58a; font-size: 12.5px;
 }
 
-/* ---------- thumbnails ---------- */
 .thumb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .thumb {
   position: relative; border: 1px solid var(--border); border-radius: var(--radius-sm);
@@ -281,12 +272,10 @@ input[type='range']::-webkit-slider-thumb {
 .thumb__flag { position: absolute; top: 4px; left: 4px; font-size: 10px; background: rgba(0,0,0,.65); border-radius: 4px; padding: 1px 4px; }
 .thumb__x { position: absolute; top: 3px; right: 3px; }
 
-/* ---------- image canvas / ROI ---------- */
 .canvas-wrap { position: relative; width: 100%; background: #0b0e12; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
 .canvas-wrap img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
 .canvas-wrap svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-/* ---------- before/after slider ---------- */
 .ba { position: relative; width: 100%; overflow: hidden; border-radius: var(--radius); border: 1px solid var(--border); background: #0b0e12; }
 .ba img { display: block; width: 100%; }
 .ba__after { position: absolute; inset: 0; overflow: hidden; }

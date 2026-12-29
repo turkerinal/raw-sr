@@ -1,6 +1,4 @@
-/** Turkish texts. Keys are the English source strings used in the components. */
 export const TR: Record<string, string> = {
-  // Header
   'RAW Multi-Frame Super-Resolution': 'RAW Çoklu Kare Süper Çözünürlük',
   'Classical multi-frame SR — no AI': 'Klasik çoklu kare yöntemi, yapay zekâ yok',
   Auto: 'Otomatik',
@@ -12,22 +10,36 @@ export const TR: Record<string, string> = {
   'Add RAW Files…': 'RAW Dosyası Ekle…',
   Language: 'Dil',
   'About raw-sr': 'raw-sr hakkında',
+  'Project page': 'Proje sayfası',
+  Version: 'Sürüm',
+  Licence: 'Lisans',
+  'Uses rawler 0.8.0 (LGPL-2.1, Copyright Daniel Vogelbacher, Pedro Côrte-Real & contributors) and option-ext 0.2.0 (MPL-2.0, Copyright Simon Ochsenreither).':
+    'rawler 0.8.0 (LGPL-2.1, Telif Hakkı Daniel Vogelbacher, Pedro Côrte-Real ve katkıcılar) ve option-ext 0.2.0 (MPL-2.0, Telif Hakkı Simon Ochsenreither) kullanır.',
+  'Full license texts, third-party notices, and source/relinking instructions are in NOTICE, THIRD-PARTY-NOTICES.md, and LICENSES/.':
+    'Tam lisans metinleri, üçüncü taraf bildirimleri ve kaynak/yeniden bağlama yönergeleri NOTICE, THIRD-PARTY-NOTICES.md ve LICENSES/ içindedir.',
+  'Select RAW burst': 'RAW serisini seçin',
+  'RAW images': 'RAW görüntüler',
+  Export: 'Dışa aktar',
+  'TIFF image': 'TIFF görüntü',
+  'Drop RAW files to add them': 'Eklemek için RAW dosyalarını bırakın',
   Minimize: 'Simge durumuna küçült',
   Maximize: 'Ekranı kapla',
   Restore: 'Önceki boyuta dön',
   Close: 'Kapat',
-  'GPU (OpenCL) mode': 'GPU (OpenCL) modu',
+  'GPU mode': 'GPU modu',
   'Ghost suppression': 'Hayalet giderme',
   'Ghost suppression mode': 'Hayalet giderme modu',
-  'OpenCL device: {device}.': 'OpenCL aygıtı: {device}.',
-  'Brand-agnostic GPU acceleration (OpenCL): the alignment warps and the fusion deposition run on the GPU when they measure faster; Auto decides per run.':
-    'Her marka ekran kartında çalışan GPU hızlandırma (OpenCL): hizalama ve birleştirme, GPU daha hızlı ölçülürse GPU’da çalışır. Otomatik, her işlemde kendisi karar verir.',
+  'GPU adapter: {device}.': 'GPU aygıtı: {device}.',
+  'GPU acceleration: Auto lets the engine choose; On requests the GPU; Off uses the CPU.':
+    'GPU hızlandırma: Otomatik seçimi motora bırakır; Açık GPU’yu ister; Kapalı CPU’yu kullanır.',
   'Engine: CPU': 'Motor: CPU',
   'Engine: GPU': 'Motor: GPU',
+  'Hardware GPU adapter available': 'Donanım GPU aygıtı kullanılabilir',
+  'No compatible hardware GPU adapter; processing uses the CPU':
+    'Uygun donanım GPU aygıtı yok; işleme CPU kullanır',
   'Ghost suppression (robust fusion): across-frame Tukey weights down-weight pixels that disagree with the burst, removing ghost trails from a moving subject or parallax. Auto = only suppress when a moving subject is detected; On = always robust weights; Off = plain fusion. Robust weights can cost some fine detail on a still scene, so Auto stays honest.':
     'Hayalet giderme: diğer karelerle uyuşmayan piksellerin ağırlığı düşürülür; hareket eden nesnelerin veya paralaksın bıraktığı izler silinir. Otomatik = yalnız hareket bulununca; Açık = her zaman; Kapalı = düz birleştirme. Sabit sahnede biraz ince ayrıntı kaybettirebilir, bu yüzden Otomatik önerilir.',
 
-  // App menu entry (AppImage)
   'Add raw-sr to your application menu, with its icon?':
     'raw-sr, simgesiyle birlikte uygulama menüsüne eklensin mi?',
   'Add to menu': 'Menüye ekle',
@@ -35,7 +47,6 @@ export const TR: Record<string, string> = {
   'raw-sr was added to the application menu.': 'raw-sr uygulama menüsüne eklendi.',
   'Could not add the menu entry: {error}': 'Menüye eklenemedi: {error}',
 
-  // Status slot and toasts
   'Designed for **static scenes** photographed with a moving camera. It does not produce reliable results for moving subjects (vehicles, people, animals, water, foliage in wind).':
     '**Sabit sahnelerin** elde, hafif oynayan kamerayla çekilmiş serileri içindir. Hareketli konularda (araç, insan, hayvan, su, rüzgârda yaprak) güvenilir sonuç vermez.',
   'Native file dialog is only available in the desktop app.':
@@ -50,6 +61,8 @@ export const TR: Record<string, string> = {
   'Export is only available in the desktop app.': 'Dışa aktarma yalnız masaüstü uygulamasında var.',
   'Saved to {path}': 'Kaydedildi: {path}',
   'Export failed: {error}': 'Dışa aktarılamadı: {error}',
+  'Could not reveal the saved file: {error}': 'Kaydedilen dosya klasörde gösterilemedi: {error}',
+  'Could not open the About dialog: {error}': 'Hakkında penceresi açılamadı: {error}',
   'Processing failed': 'İşleme başarısız',
   'Ready.': 'Hazır.',
   'Starting…': 'Başlıyor…',
@@ -60,10 +73,13 @@ export const TR: Record<string, string> = {
   'Error.': 'Hata.',
   'Done.': 'Bitti.',
   'Not enough memory.': 'Bellek yetmedi.',
+  'Loading frames…': 'Kareler yükleniyor…',
   'Registering frames…': 'Kareler hizalanıyor…',
+  'Fusing frames…': 'Kareler birleştiriliyor…',
+  'Refining result…': 'Sonuç iyileştiriliyor…',
+  'Solving super-resolution…': 'Süper çözünürlük hesaplanıyor…',
   'Building report…': 'Rapor hazırlanıyor…',
 
-  // Files
   Frames: 'Kareler',
   '{active}/{total} active': '{active}/{total} etkin',
   '{n} active': '{n} etkin',
@@ -96,7 +112,6 @@ export const TR: Record<string, string> = {
     'Yalnız RAW dosyaları desteklenir: DNG, CR2/CR3, NEF/NRW, ARW/SRF/SR2, RAF, RW2, ORF, PEF, RAW, TIF, TIFF. Reddedilenler bunlardan biri değil veya açılamadı.',
   'Rejected by RAW validation.': 'RAW denetiminden geçmedi.',
 
-  // Process
   'Super-Resolution': 'Süper Çözünürlük',
   'Super-resolution ratio': 'Büyütme oranı',
   '(experimental)': '(deneysel)',
@@ -125,7 +140,6 @@ export const TR: Record<string, string> = {
   Process: 'İşle',
   Cancel: 'İptal',
 
-  // ROI
   'Region of Interest': 'İlgi Bölgesi',
   'target + search area': 'hedef + arama alanı',
   '{used}/{total} frames usable': '{used}/{total} kare kullanılabilir',
@@ -156,13 +170,11 @@ export const TR: Record<string, string> = {
   'Clear {name}': '{name}: temizle',
   'Unspecified — the full frame is used.': 'Belirtilmedi; karenin tamamı kullanılır.',
 
-  // Viewer
   'Zoom and pan controls': 'Yakınlaştırma ve gezinme',
   'Actual pixels (1:1)': 'Gerçek pikseller (1:1)',
   'Reset view': 'Görünümü sıfırla',
   'No image': 'Görüntü yok',
 
-  // Result
   Result: 'Sonuç',
   'No result yet': 'Henüz sonuç yok',
   'Process a burst to see the super-resolved image.': 'Yükseltilmiş görüntü için bir seri işleyin.',
@@ -193,6 +205,16 @@ export const TR: Record<string, string> = {
   '**Detail vs Single** is the high-frequency energy above one frame’s Nyquist versus that same frame bicubically upscaled — real added resolution, not sharpening. On a normal handheld burst the stricter held-out test (predict an unused frame vs a denoised stack of the rest) reads ≈ 0 dB, so no held-out gain is claimed here.':
     '**Tek kareye göre ayrıntı**, tek karenin Nyquist sınırının üstündeki yüksek frekans enerjisini, aynı karenin bikübik büyütülmüş haliyle karşılaştırır. Daha sıkı olan ayrılmış kare testi (kullanılmayan bir kareyi tahmin etme) normal bir elde çekim serisinde ≈ 0 dB verir; bu yüzden burada öyle bir kazanç iddia edilmez.',
   'Fusion engine': 'Birleştirme motoru',
+  'Engine choice': 'Motor seçimi',
+  'explicit MAP': 'elle MAP seçildi',
+  'explicit drizzle': 'elle drizzle seçildi',
+  'auto: 2x with hardware GPU': 'otomatik: 2× ve ekran kartı uygun',
+  'auto: MAP default is limited to 2x': 'otomatik: MAP yalnız 2× için varsayılan',
+  'auto: frames carry no Bayer mosaic': 'otomatik: karelerde Bayer mozaiği yok',
+  'auto: ROI x frames too large for MAP (memory guard)': 'otomatik: alan ve kare sayısı MAP için çok büyük (bellek koruması)',
+  'auto: GPU disabled': 'otomatik: ekran kartı kapalı',
+  'auto: insufficient GPU compute memory for MAP': 'otomatik: ekran kartı belleği MAP için yetersiz',
+  'auto: no compatible hardware GPU': 'otomatik: uygun ekran kartı yok',
   'Refinement (IBP)': 'İyileştirme (IBP)',
   'Drizzle deposit': 'Drizzle ayarı',
   Advanced: 'Gelişmiş',
@@ -214,9 +236,9 @@ export const TR: Record<string, string> = {
   'Per-pixel alignment-quality heatmap': 'Piksel başına hizalama kalitesi haritası',
   'No alignment-quality map was reported for this result.': 'Bu sonuç için kalite haritası bildirilmedi.',
   'MAP solver (CPU)': 'MAP çözücü (CPU)',
-  'MAP solver (CUDA GPU)': 'MAP çözücü (CUDA GPU)',
-  'CPU (OpenCL declined)': 'CPU (OpenCL kullanılmadı)',
-  'CPU (OpenCL unavailable)': 'CPU (OpenCL yok)',
+  'MAP solver': 'MAP çözücü',
+  'MAP solver (GPU)': 'MAP çözücü (GPU)',
+  'CPU (GPU unavailable)': 'CPU (GPU kullanılamıyor)',
   ON: 'AÇIK',
   OFF: 'KAPALI',
   '{n} sweeps': '{n} tur',
@@ -227,7 +249,6 @@ export const TR: Record<string, string> = {
   '{n} kept frames · σ {range} (linear)': '{n} kare · σ {range} (doğrusal)',
   '{v}× (1.00 = uniform weighting)': '{v}× (1.00 = eşit ağırlık)',
 
-  // Alignment
   Alignment: 'Hizalama',
   level_ok: 'İYİ',
   level_warn: 'ORTA',
@@ -242,7 +263,6 @@ export const TR: Record<string, string> = {
   'alignment residual': 'hizalama hatası',
   'shift (x, y)': 'kayma (x, y)',
 
-  // Metrics
   'Detail vs Single': 'Tek kareye göre ayrıntı',
   'Sharpness vs Single': 'Tek kareye göre keskinlik',
   'Mean Shift': 'Ortalama kayma',
@@ -254,7 +274,6 @@ export const TR: Record<string, string> = {
   Channels: 'Kanal',
   ROI: 'Bölge',
 
-  // Backend messages without variable parts
   'File not found': 'Dosya bulunamadı',
   'Not a RAW file': 'RAW dosyası değil',
   'Not a RAW file — this pipeline requires RAW sensor data.':
@@ -279,8 +298,8 @@ export const TR: Record<string, string> = {
   'calibration: CPU faster': 'ölçüm: CPU daha hızlı'
 }
 
-/** Backend messages with variable parts; every pattern is applied in order. */
 export const MESSAGE_PATTERNS: Array<[RegExp, string]> = [
+  [/^auto: MAP failed: /, 'otomatik: MAP çalışamadı: '],
   [/^Loading frame (\d+)\/(\d+)…$/, 'Kare yükleniyor: $1/$2…'],
   [/^Queued \((\d+) frame\(s\) excluded\)$/, 'Sırada ($1 kare dışarıda)'],
   [/^File not found: /, 'Dosya bulunamadı: '],
@@ -289,19 +308,16 @@ export const MESSAGE_PATTERNS: Array<[RegExp, string]> = [
   [/^Could not write output: /, 'Dosya yazılamadı: '],
   [/^Too many frames \((\d+) > (\d+)\)$/, 'Çok fazla kare ($1 > $2)'],
 
-  // Motion analysis
   [/^Average inter-frame shift: ([\d.]+)px — /, 'Kareler arası ortalama kayma: $1px — '],
   [/too small for subpixel SR \(need ≥([\d.]+)px\)/, 'piksel altı yükseltme için çok az (en az $1px gerekir)'],
   [/too large, frames may be misaligned/, 'çok fazla, kareler yanlış hizalanabilir'],
   [/suitable for subpixel SR/, 'piksel altı yükseltme için uygun'],
 
-  // Alignment verdict
   [/^Excellent alignment/, 'Çok iyi hizalama'],
   [/^Fair alignment/, 'Orta hizalama'],
   [/^Poor alignment/, 'Zayıf hizalama'],
   [/\(mean ZNCC ([\d.]+), ([\d.]+) px residual\)/, '(ortalama ZNCC $1, hata $2 px)'],
 
-  // Ghost suppression
   [/^static burst — plain fusion/, 'sabit sahne — düz birleştirme'],
   [/\(only (\d+)% of the frame is covered by every frame\)/, '(karenin yalnız %$1’i bütün karelerde var)'],
   [/\((\d+)-frame burst: limited ghost evidence\)/, '($1 karelik seri: hareket kanıtı sınırlı)'],
@@ -325,17 +341,14 @@ export const MESSAGE_PATTERNS: Array<[RegExp, string]> = [
     ' — iki karelik seri: işaretli bölgede yalnız referans kare kullanıldı'
   ],
 
-  // IBP summary
   [/^(\d+) sweeps? x lambda ([\d.]+)/, '$1 tur x lambda $2'],
   [/, adjoint/, ', eşlenik'],
   [/, plain splat/, ', düz dağıtım'],
   [/, forward sigma ([\d.]+) HR px/, ', ileri sigma $1 HR px'],
 
-  // Fusion fallback
   [/^auto: map failed \(/, 'otomatik: MAP başarısız ('],
   [/, fell back$/, ', drizzle kullanıldı'],
 
-  // Engine gate
   [/^GPU scatter faster on /, 'GPU daha hızlı: '],
   [/^GPU accelerated on /, 'GPU hızlandırma: '],
   [/^calibration failed /, 'hız ölçümü başarısız '],
@@ -343,7 +356,6 @@ export const MESSAGE_PATTERNS: Array<[RegExp, string]> = [
   [/^no OpenCL GPU device \(platforms: none\)$/, 'OpenCL GPU aygıtı yok'],
   [/^no OpenCL GPU device \(platforms: /, 'OpenCL GPU aygıtı yok (platformlar: '],
 
-  // Memory guard
   [/^Not enough memory for this request: /, 'Bu istek için bellek yetmiyor: '],
   [
     /HR output (\d+x\d+) = ([\d,]+) px at ratio ([\d.]+) \(ROI (\d+x\d+), (\d+) frames\); estimated peak ([\d.]+) GiB, budget ([\d.]+) GiB/,

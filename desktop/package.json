@@ -1,36 +1,40 @@
 {
   "name": "raw-sr-desktop",
-  "version": "0.4.0",
-  "description": "Modern Electron + React + TypeScript desktop UI for raw_sr RAW multi-frame super-resolution",
+  "version": "0.5.0-beta.1",
+  "description": "RAW multi-frame super-resolution desktop app",
   "author": "turkerinal",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",
-  "main": "out/main/index.js",
-  "desktopName": "raw-sr.desktop",
   "scripts": {
-    "dev": "electron-vite dev",
-    "build": "npm run typecheck && electron-vite build",
-    "preview": "electron-vite preview",
+    "dev": "tauri dev",
+    "dev:web": "vite",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:e2e": "node scripts/e2e-smoke.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "package": "npm run build && electron-builder"
+    "package": "tauri build"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^22.10.2",
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "@vitejs/plugin-react": "^4.3.4",
-    "electron": "^33.3.1",
-    "electron-builder": "^25.1.8",
-    "electron-vite": "^2.3.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "jsdom": "^27.4.0",
     "typescript": "^5.7.2",
-    "vite": "^5.4.11"
+    "vite": "^6.4.6",
+    "vitest": "^4.1.12"
   },
   "allowScripts": {
-    "electron@33.4.11": true,
-    "esbuild@0.21.5": true
+    "esbuild@0.25.12": true
   }
 }

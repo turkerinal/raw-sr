@@ -1,17 +1,3 @@
-/**
- * ZoomPanView — shared zoom + pan viewer for a single image (SPEC §10).
- *
- * Interaction:
- *   • mouse wheel zooms toward the cursor (optionally only while Ctrl is held)
- *   • drag pans (pointer capture)
- *   • double-click resets to fit
- *   • optional toolbar: Fit / 1:1 / zoom in / zoom out / reset, plus a readout
- *
- * Zoom is expressed as a factor over "fit" (1× = image fitted inside the
- * viewport) and is clamped to [minZoom, maxZoom]. The viewport has
- * `overflow: hidden` and the transform is applied to the inner image, so the
- * component stays usable at any container size. No external libraries.
- */
 import {
   useCallback,
   useEffect,
@@ -23,17 +9,11 @@ import './ZoomPanView.css'
 import { t } from '../i18n'
 
 export interface ZoomPanViewProps {
-  /** data URL or URL of the image to display */
   src: string
-  /** accessible description */
   alt?: string
-  /** minimum zoom factor over fit (default 1) */
   minZoom?: number
-  /** maximum zoom factor over fit (default 12) */
   maxZoom?: number
-  /** when true, the wheel zooms only while Ctrl is held */
   ctrlToZoom?: boolean
-  /** show the Fit / 1:1 toolbar (default true) */
   controls?: boolean
 }
 
@@ -66,7 +46,6 @@ export function ZoomPanView({
     natural && box.w > 0 && box.h > 0 ? Math.min(box.w / natural.w, box.h / natural.h) : 1
   const scale = fitScale * zoom
 
-  // Latest values for the stable (native, non-passive) wheel listener.
   const liveRef = useRef({ zoom, offset })
   liveRef.current = { zoom, offset }
 
@@ -80,14 +59,12 @@ export function ZoomPanView({
     setOffset({ x: 0, y: 0 })
   }, [])
 
-  // A new image invalidates the measured natural size and the current view.
   useEffect(() => {
     setNatural(null)
     setZoom(1)
     setOffset({ x: 0, y: 0 })
   }, [src])
 
-  // Measure the viewport and keep it in sync on resize.
   useEffect(() => {
     const el = viewportRef.current
     if (!el) return
@@ -120,7 +97,6 @@ export function ZoomPanView({
     setZoom(clampZoom(fitScale > 0 ? 1 / fitScale : 1))
   }, [clampZoom, fitScale])
 
-  // Native wheel listener so preventDefault actually stops page scrolling.
   useEffect(() => {
     const el = viewportRef.current
     if (!el) return

@@ -1,15 +1,6 @@
-/**
- * Interface language (English / Turkish).
- *
- * The English text is the key: `t('Process')` returns the Turkish string when
- * Turkish is active and the key itself otherwise, so a missing translation
- * degrades to readable English instead of an empty label.
- *
- * Messages produced by the Python side arrive in English. They are kept that
- * way in state and translated only when shown (`tMessage`), which lets the
- * user switch language while a job runs.
- */
 import { Fragment, useSyncExternalStore, type ReactNode } from 'react'
+import { isTauri } from '@tauri-apps/api/core'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { MESSAGE_PATTERNS, TR } from './i18n.tr'
 
 export type Lang = 'en' | 'tr'
@@ -21,7 +12,6 @@ function initialLang(): Lang {
     const saved = window.localStorage.getItem(STORAGE_KEY)
     if (saved === 'en' || saved === 'tr') return saved
   } catch {
-    /* storage unavailable (privacy mode) */
   }
   return navigator.language.toLowerCase().startsWith('tr') ? 'tr' : 'en'
 }
@@ -29,11 +19,10 @@ function initialLang(): Lang {
 let current: Lang = initialLang()
 const listeners = new Set<() => void>()
 
-/** Tell everything outside React (document, native dialogs) about the language. */
 function publish(): void {
   document.documentElement.lang = current
   document.title = `raw-sr — ${t('RAW Multi-Frame Super-Resolution')}`
-  void window.desktop?.setLanguage(current)
+  if (isTauri()) void getCurrentWindow().setTitle(document.title).catch(console.error)
 }
 
 export function setLang(lang: Lang): void {
@@ -42,13 +31,11 @@ export function setLang(lang: Lang): void {
   try {
     window.localStorage.setItem(STORAGE_KEY, lang)
   } catch {
-    /* storage unavailable */
   }
   publish()
   listeners.forEach((fn) => fn())
 }
 
-/** Subscribe a component (and so its children) to language changes. */
 export function useLang(): Lang {
   return useSyncExternalStore(
     (fn) => {
@@ -59,20 +46,17 @@ export function useLang(): Lang {
   )
 }
 
-/** Translate UI text; `{name}` placeholders are filled from `vars`. */
 export function t(text: string, vars?: Record<string, string | number>): string {
   const out = current === 'tr' ? (TR[text] ?? text) : text
   return vars ? out.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : out
 }
 
-/** Translate a message that came from the Python backend / SR core. */
 export function tMessage(text: string): string {
   if (current !== 'tr' || !text) return text
   if (TR[text]) return TR[text]
   return MESSAGE_PATTERNS.reduce((s, [re, to]) => s.replace(re, to), text)
 }
 
-/** Render `**bold**` spans of a translated sentence. */
 export function rich(text: string): ReactNode {
   return text
     .split('**')

@@ -1,9 +1,3 @@
-/**
- * File selection panel: a compact vertical list of frame names with
- * auto-flagged blurry frames and a per-frame user override, a live active/total
- * count, and a rejected-files section. Names only — no thumbnails or previews.
- * SPEC §10: RAW-only validation with a clear rejection message.
- */
 import type { FrameInfo, RejectedFile } from '../../api/types'
 import { Badge, Button, Card, EmptyState, Spinner } from '../../ui'
 import { FrameRow } from './FrameRow'
@@ -15,6 +9,7 @@ export interface FilePanelProps {
   frames: FrameInfo[]
   rejected: RejectedFile[]
   loading: boolean
+  busy: boolean
   excluded: Set<string>
   selectedId?: string | null
   perFrame?: Record<string, { used: boolean; zncc: number }> | null
@@ -28,6 +23,7 @@ export function FilePanel({
   frames,
   rejected,
   loading,
+  busy,
   excluded,
   selectedId,
   perFrame,
@@ -42,7 +38,7 @@ export function FilePanel({
   const skipped = frames.filter((f) => excluded.has(f.id)).length
 
   const addButton = (
-    <Button variant="primary" onClick={onAddFiles} disabled={loading}>
+    <Button variant="primary" onClick={onAddFiles} disabled={busy || loading}>
       {loading ? t('Loading…') : t('+ Add RAW files')}
     </Button>
   )
@@ -52,7 +48,7 @@ export function FilePanel({
       title={t('Frames')}
       hint={total > 0 ? t('{active}/{total} active', { active, total }) : undefined}
       actions={
-        <Button variant="secondary" size="sm" onClick={onAddFiles} disabled={loading}>
+        <Button variant="secondary" size="sm" onClick={onAddFiles} disabled={busy || loading}>
           {t('+ Add')}
         </Button>
       }

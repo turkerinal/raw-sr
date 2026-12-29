@@ -1,0 +1,1862 @@
+{
+  "original": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 46.19522324912566,
+        "ssim_y": 0.9976263723037219
+      },
+      "python_cpu": {
+        "psnr": 44.41402001826902,
+        "ssim_y": 0.9946142812885611
+      },
+      "direct_cfa_oracle": {
+        "psnr": 35.289079685673826,
+        "ssim_y": 0.9804548548347689
+      },
+      "ideal_rgb_bicubic": {
+        "psnr": 53.72288750418474,
+        "ssim_y": 0.9992084169605382
+      },
+      "ideal_rgb_drizzle": {
+        "psnr": 46.9165524996518,
+        "ssim_y": 0.9960714646495749
+      },
+      "estimated_no_ibp": {
+        "psnr": 44.6704158505935,
+        "ssim_y": 0.9944353560716368
+      },
+      "oracle": {
+        "psnr": 44.498000980205354,
+        "ssim_y": 0.9946265946081302
+      },
+      "oracle_matched": {
+        "psnr": 44.498000980205354,
+        "ssim_y": 0.9946265946081302
+      },
+      "oracle_no_ibp": {
+        "psnr": 44.737016360910964,
+        "ssim_y": 0.9943315397264483
+      },
+      "rust": {
+        "psnr": 44.41890133905364,
+        "ssim_y": 0.9947101334440666
+      },
+      "rust_map": {
+        "psnr": 47.14085341460156,
+        "ssim_y": 0.9976632399964805
+      }
+    },
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 4,
+        "iterations": 73
+      }
+    },
+    "bicubic_truth_mse_by_grid_perturbation": {
+      "0,0": 2.40147281697645e-05,
+      "-1,0": 0.0003420436042501992,
+      "1,0": 0.0003513230220133506,
+      "0,-1": 0.000152521596934875,
+      "0,1": 0.00015287496389303315,
+      "scale_0.98": 0.00017650920199230313,
+      "scale_1.02": 0.00017655805277172476
+    },
+    "direct_cfa_coverage": 0.9166666865348816
+  },
+  "smooth_low_4": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 44.61113432633853,
+        "ssim_y": 0.9972944194924416
+      },
+      "python_cpu": {
+        "psnr": 47.226018801630076,
+        "ssim_y": 0.9989712996921296
+      },
+      "direct_cfa_oracle": {
+        "psnr": 37.18567660716276,
+        "ssim_y": 0.991944104585538
+      },
+      "estimated_no_ibp": {
+        "psnr": 47.43891269885932,
+        "ssim_y": 0.9990119490847525
+      },
+      "oracle": {
+        "psnr": 47.29807270617786,
+        "ssim_y": 0.9990800905777518
+      },
+      "oracle_matched": {
+        "psnr": 47.29807270617786,
+        "ssim_y": 0.9990800905777518
+      },
+      "oracle_no_ibp": {
+        "psnr": 47.53044550903201,
+        "ssim_y": 0.9991256234664131
+      },
+      "rust": {
+        "psnr": 47.2261937461089,
+        "ssim_y": 0.9989715506186169
+      },
+      "rust_map": {
+        "psnr": 46.15615096978062,
+        "ssim_y": 0.9966340630630294
+      }
+    },
+    "truth_energy_above_lr_nyquist": 3.511755848266789e-10,
+    "direct_cfa_coverage": 0.6666666865348816,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 4,
+        "iterations": 73
+      }
+    }
+  },
+  "smooth_low_12": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 44.61113432633853,
+        "ssim_y": 0.9972944194924416
+      },
+      "python_cpu": {
+        "psnr": 48.293133608661606,
+        "ssim_y": 0.9993854487333522
+      },
+      "direct_cfa_oracle": {
+        "psnr": 45.10424962277196,
+        "ssim_y": 0.9988019563873293
+      },
+      "estimated_no_ibp": {
+        "psnr": 48.50187027896642,
+        "ssim_y": 0.99935249290654
+      },
+      "oracle": {
+        "psnr": 48.333765150836356,
+        "ssim_y": 0.9994111050557547
+      },
+      "oracle_matched": {
+        "psnr": 48.333765150836356,
+        "ssim_y": 0.9994111050557547
+      },
+      "oracle_no_ibp": {
+        "psnr": 48.547269374884635,
+        "ssim_y": 0.9993794544234815
+      },
+      "rust": {
+        "psnr": 48.29296225510867,
+        "ssim_y": 0.9993854072478212
+      },
+      "rust_map": {
+        "psnr": 49.527379780361684,
+        "ssim_y": 0.9980056307114107
+      }
+    },
+    "truth_energy_above_lr_nyquist": 3.511755848266789e-10,
+    "direct_cfa_coverage": 1.0,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 12,
+        "iterations": 73
+      }
+    }
+  },
+  "smooth_high_4": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 31.18831399924381,
+        "ssim_y": 0.9423179015782321
+      },
+      "python_cpu": {
+        "psnr": 35.92232180649425,
+        "ssim_y": 0.9716882122608828
+      },
+      "direct_cfa_oracle": {
+        "psnr": 30.654641427825332,
+        "ssim_y": 0.9459662317412574
+      },
+      "estimated_no_ibp": {
+        "psnr": 35.69146954355916,
+        "ssim_y": 0.9721092561021109
+      },
+      "oracle": {
+        "psnr": 37.21871356079591,
+        "ssim_y": 0.981206227740241
+      },
+      "oracle_matched": {
+        "psnr": 37.21871356079591,
+        "ssim_y": 0.981206227740241
+      },
+      "oracle_no_ibp": {
+        "psnr": 36.89262366431352,
+        "ssim_y": 0.9819395708666252
+      },
+      "rust": {
+        "psnr": 36.10911696437181,
+        "ssim_y": 0.9723387522412359
+      },
+      "rust_map": {
+        "psnr": 30.48686378274631,
+        "ssim_y": 0.9060919974319261
+      }
+    },
+    "truth_energy_above_lr_nyquist": 3.511755848266789e-10,
+    "direct_cfa_coverage": 0.6666666865348816,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 4,
+        "iterations": 73
+      }
+    }
+  },
+  "smooth_high_12": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 31.18831399924381,
+        "ssim_y": 0.9423179015782321
+      },
+      "python_cpu": {
+        "psnr": 40.36269409426859,
+        "ssim_y": 0.9915705663717191
+      },
+      "direct_cfa_oracle": {
+        "psnr": 33.14384006456885,
+        "ssim_y": 0.9738612664521149
+      },
+      "estimated_no_ibp": {
+        "psnr": 40.04537978831158,
+        "ssim_y": 0.9908054455843567
+      },
+      "oracle": {
+        "psnr": 40.68224685438256,
+        "ssim_y": 0.9907965001742844
+      },
+      "oracle_matched": {
+        "psnr": 40.68224685438256,
+        "ssim_y": 0.9907965001742844
+      },
+      "oracle_no_ibp": {
+        "psnr": 40.36198610108471,
+        "ssim_y": 0.991208164026693
+      },
+      "rust": {
+        "psnr": 40.35685324150475,
+        "ssim_y": 0.9904265641655782
+      },
+      "rust_map": {
+        "psnr": 34.46879071252782,
+        "ssim_y": 0.9486090236097822
+      }
+    },
+    "truth_energy_above_lr_nyquist": 3.511755848266789e-10,
+    "direct_cfa_coverage": 1.0,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 12,
+        "iterations": 73
+      }
+    }
+  },
+  "star_low_4": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 24.265982181086496,
+        "ssim_y": 0.7514040439197106
+      },
+      "python_cpu": {
+        "psnr": 22.51612153391536,
+        "ssim_y": 0.43716686511024144
+      },
+      "direct_cfa_oracle": {
+        "psnr": 22.42716181884461,
+        "ssim_y": 0.8583765248705382
+      },
+      "estimated_no_ibp": {
+        "psnr": 23.526249269735207,
+        "ssim_y": 0.6996337284620677
+      },
+      "oracle": {
+        "psnr": 26.848903435297945,
+        "ssim_y": 0.7942936967450697
+      },
+      "oracle_matched": {
+        "psnr": 23.376039195290076,
+        "ssim_y": 0.7102164162032982
+      },
+      "oracle_no_ibp": {
+        "psnr": 26.869094425027775,
+        "ssim_y": 0.7753478719962241
+      },
+      "rust": {
+        "psnr": 23.376039195290076,
+        "ssim_y": 0.7102164162032982
+      },
+      "rust_map": {
+        "psnr": 21.452261499798663,
+        "ssim_y": 0.7518438902457595
+      }
+    },
+    "truth_energy_above_lr_nyquist": 0.27579331088065795,
+    "direct_cfa_coverage": 0.6666666865348816,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 1,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 1,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 1,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 1,
+        "iterations": 45
+      }
+    }
+  },
+  "star_low_12": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 24.265982181086496,
+        "ssim_y": 0.7514040439197106
+      },
+      "python_cpu": {
+        "psnr": 22.26427655930296,
+        "ssim_y": 0.29732984271080465
+      },
+      "direct_cfa_oracle": {
+        "psnr": 29.83360086271686,
+        "ssim_y": 0.9120298325557434
+      },
+      "estimated_no_ibp": {
+        "psnr": 23.98844910274892,
+        "ssim_y": 0.5747133801257518
+      },
+      "oracle": {
+        "psnr": 29.09794062959996,
+        "ssim_y": 0.7993702307314513
+      },
+      "oracle_matched": {
+        "psnr": 26.139364981587974,
+        "ssim_y": 0.742976114664919
+      },
+      "oracle_no_ibp": {
+        "psnr": 28.801757967199354,
+        "ssim_y": 0.7805707389006855
+      },
+      "rust": {
+        "psnr": 23.93346563880799,
+        "ssim_y": 0.5829722061516277
+      },
+      "rust_map": {
+        "psnr": 16.097337173681304,
+        "ssim_y": 0.5843176336536337
+      }
+    },
+    "truth_energy_above_lr_nyquist": 0.27579331088065795,
+    "direct_cfa_coverage": 1.0,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 3,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 3,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 3,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 3,
+        "iterations": 73
+      }
+    }
+  },
+  "star_high_4": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 23.28385992745131,
+        "ssim_y": 0.7379588615573522
+      },
+      "python_cpu": {
+        "psnr": 22.04815351526114,
+        "ssim_y": 0.42815652881158056
+      },
+      "direct_cfa_oracle": {
+        "psnr": 21.936488495537457,
+        "ssim_y": 0.8482643955675037
+      },
+      "estimated_no_ibp": {
+        "psnr": 22.673043982155164,
+        "ssim_y": 0.6845832650798431
+      },
+      "oracle": {
+        "psnr": 26.359607075240547,
+        "ssim_y": 0.7892559636223677
+      },
+      "oracle_matched": {
+        "psnr": 22.500356128145988,
+        "ssim_y": 0.6943530368390068
+      },
+      "oracle_no_ibp": {
+        "psnr": 26.42910530111921,
+        "ssim_y": 0.7708147600961038
+      },
+      "rust": {
+        "psnr": 22.500356128145988,
+        "ssim_y": 0.6943530368390068
+      },
+      "rust_map": {
+        "psnr": 20.97245989183734,
+        "ssim_y": 0.741346092029263
+      }
+    },
+    "truth_energy_above_lr_nyquist": 0.27579331088065795,
+    "direct_cfa_coverage": 0.6666666865348816,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 1,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 1,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 1,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 1,
+        "iterations": 45
+      }
+    }
+  },
+  "star_high_12": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 23.28385992745131,
+        "ssim_y": 0.7379588615573522
+      },
+      "python_cpu": {
+        "psnr": 22.635995973539934,
+        "ssim_y": 0.34713528490454304
+      },
+      "direct_cfa_oracle": {
+        "psnr": 28.29442002432088,
+        "ssim_y": 0.9066759239559099
+      },
+      "estimated_no_ibp": {
+        "psnr": 24.716703237046318,
+        "ssim_y": 0.607280800861849
+      },
+      "oracle": {
+        "psnr": 28.735313512699953,
+        "ssim_y": 0.7965549841741398
+      },
+      "oracle_matched": {
+        "psnr": 26.476675982490608,
+        "ssim_y": 0.757511177643845
+      },
+      "oracle_no_ibp": {
+        "psnr": 28.485185962973134,
+        "ssim_y": 0.777887154347506
+      },
+      "rust": {
+        "psnr": 24.76050812937069,
+        "ssim_y": 0.6227541452601089
+      },
+      "rust_map": {
+        "psnr": 15.780583126784515,
+        "ssim_y": 0.5916147039605559
+      }
+    },
+    "truth_energy_above_lr_nyquist": 0.27579331088065795,
+    "direct_cfa_coverage": 1.0,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 4,
+        "iterations": 73
+      }
+    }
+  },
+  "texture_low_4": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 25.981849604148167,
+        "ssim_y": 0.6266377270721973
+      },
+      "python_cpu": {
+        "psnr": 25.932140586993903,
+        "ssim_y": 0.48385208892052456
+      },
+      "direct_cfa_oracle": {
+        "psnr": 25.87150368044683,
+        "ssim_y": 0.8067023097227548
+      },
+      "estimated_no_ibp": {
+        "psnr": 26.01294714139531,
+        "ssim_y": 0.4610233492488434
+      },
+      "oracle": {
+        "psnr": 27.945557989052297,
+        "ssim_y": 0.6704530289988611
+      },
+      "oracle_matched": {
+        "psnr": 27.945557989052297,
+        "ssim_y": 0.6704530289988611
+      },
+      "oracle_no_ibp": {
+        "psnr": 28.044824925094034,
+        "ssim_y": 0.6485223137824966
+      },
+      "rust": {
+        "psnr": 25.843788667160247,
+        "ssim_y": 0.4637095548769301
+      },
+      "rust_map": {
+        "psnr": 17.993455392007725,
+        "ssim_y": 0.5389216654546002
+      }
+    },
+    "truth_energy_above_lr_nyquist": 0.2435523222658147,
+    "direct_cfa_coverage": 0.6666666865348816,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 4,
+        "iterations": 73
+      }
+    }
+  },
+  "texture_low_12": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 25.981849604148167,
+        "ssim_y": 0.6266377270721973
+      },
+      "python_cpu": {
+        "psnr": 27.879220260576957,
+        "ssim_y": 0.5255195171444956
+      },
+      "direct_cfa_oracle": {
+        "psnr": 30.953191475863843,
+        "ssim_y": 0.8547021336675584
+      },
+      "estimated_no_ibp": {
+        "psnr": 27.763777667143902,
+        "ssim_y": 0.5047922704966252
+      },
+      "oracle": {
+        "psnr": 30.06701872738983,
+        "ssim_y": 0.6874954268747201
+      },
+      "oracle_matched": {
+        "psnr": 30.06701872738983,
+        "ssim_y": 0.6874954268747201
+      },
+      "oracle_no_ibp": {
+        "psnr": 29.866034371365842,
+        "ssim_y": 0.6641232134010924
+      },
+      "rust": {
+        "psnr": 27.81698058784197,
+        "ssim_y": 0.5152147671624119
+      },
+      "rust_map": {
+        "psnr": 18.428001945910342,
+        "ssim_y": 0.6619969989723633
+      }
+    },
+    "truth_energy_above_lr_nyquist": 0.2435523222658147,
+    "direct_cfa_coverage": 1.0,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 12,
+        "iterations": 73
+      }
+    }
+  },
+  "texture_high_4": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 25.014053245641005,
+        "ssim_y": 0.6088947117619465
+      },
+      "python_cpu": {
+        "psnr": 25.265824688244464,
+        "ssim_y": 0.3783938044885924
+      },
+      "direct_cfa_oracle": {
+        "psnr": 24.83250708084239,
+        "ssim_y": 0.7890894448889617
+      },
+      "estimated_no_ibp": {
+        "psnr": 24.492174097519786,
+        "ssim_y": 0.3325609640676137
+      },
+      "oracle": {
+        "psnr": 27.34526599088948,
+        "ssim_y": 0.6617781270614462
+      },
+      "oracle_matched": {
+        "psnr": 26.930024773521094,
+        "ssim_y": 0.6444085662325361
+      },
+      "oracle_no_ibp": {
+        "psnr": 27.481119711553937,
+        "ssim_y": 0.6409637615110502
+      },
+      "rust": {
+        "psnr": 24.250266058942287,
+        "ssim_y": 0.327785978426434
+      },
+      "rust_map": {
+        "psnr": 15.681521066478162,
+        "ssim_y": 0.2807334634150142
+      }
+    },
+    "truth_energy_above_lr_nyquist": 0.2435523222658147,
+    "direct_cfa_coverage": 0.6666666865348816,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 3,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 3,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 3,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 3,
+        "iterations": 73
+      }
+    }
+  },
+  "texture_high_12": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 25.014053245641005,
+        "ssim_y": 0.6088947117619465
+      },
+      "python_cpu": {
+        "psnr": 26.39857921593795,
+        "ssim_y": 0.4133006338005794
+      },
+      "direct_cfa_oracle": {
+        "psnr": 28.994206855940376,
+        "ssim_y": 0.844658315975783
+      },
+      "estimated_no_ibp": {
+        "psnr": 26.312508454029846,
+        "ssim_y": 0.4011273071430411
+      },
+      "oracle": {
+        "psnr": 29.710081739437186,
+        "ssim_y": 0.6816725936455339
+      },
+      "oracle_matched": {
+        "psnr": 29.48734957147183,
+        "ssim_y": 0.6745673292281553
+      },
+      "oracle_no_ibp": {
+        "psnr": 29.5472027861422,
+        "ssim_y": 0.6587552827108013
+      },
+      "rust": {
+        "psnr": 26.227518327420455,
+        "ssim_y": 0.4037436198150286
+      },
+      "rust_map": {
+        "psnr": 15.16900943021465,
+        "ssim_y": 0.26222685625124825
+      }
+    },
+    "truth_energy_above_lr_nyquist": 0.2435523222658147,
+    "direct_cfa_coverage": 1.0,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 10,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 10,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 10,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 10,
+        "iterations": 73
+      }
+    }
+  },
+  "edge_low_4": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 39.56194305203456,
+        "ssim_y": 0.990275068925675,
+        "edge_width_lr": 1.1568538019293646,
+        "edge_overshoot_pct": 3.9580960309827757
+      },
+      "python_cpu": {
+        "psnr": 39.65368044991612,
+        "ssim_y": 0.9921337005947624,
+        "edge_width_lr": 1.035936305073938,
+        "edge_overshoot_pct": 1.407641544545395
+      },
+      "direct_cfa_oracle": {
+        "psnr": 32.97120928388901,
+        "ssim_y": 0.9908144735377395,
+        "edge_width_lr": 1.1880510953686114,
+        "edge_overshoot_pct": 0.296317387868994
+      },
+      "estimated_no_ibp": {
+        "psnr": 39.910735534957,
+        "ssim_y": 0.9919837483406438,
+        "edge_width_lr": 1.1084334892561163,
+        "edge_overshoot_pct": 0.16462636750603635
+      },
+      "oracle": {
+        "psnr": 42.25161695923775,
+        "ssim_y": 0.99536600406525,
+        "edge_width_lr": 1.0569724258760467,
+        "edge_overshoot_pct": 1.725715826652904
+      },
+      "oracle_matched": {
+        "psnr": 42.25161695923775,
+        "ssim_y": 0.99536600406525,
+        "edge_width_lr": 1.0569724258760467,
+        "edge_overshoot_pct": 1.725715826652904
+      },
+      "oracle_no_ibp": {
+        "psnr": 41.70205761863124,
+        "ssim_y": 0.9944427005645763,
+        "edge_width_lr": 1.1444309956252763,
+        "edge_overshoot_pct": 0.18296744075565474
+      },
+      "rust": {
+        "psnr": 40.16822427367926,
+        "ssim_y": 0.9928550172121484,
+        "edge_width_lr": 1.0209472277206126,
+        "edge_overshoot_pct": 1.3451177619580048
+      },
+      "rust_map": {
+        "psnr": 27.145742475969456,
+        "ssim_y": 0.9498417583645371,
+        "edge_width_lr": 0.4549767127359796,
+        "edge_overshoot_pct": 15.365847646366104
+      }
+    },
+    "truth_energy_above_lr_nyquist": 0.0048848128198189,
+    "direct_cfa_coverage": 0.6666666865348816,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 4,
+        "iterations": 73
+      }
+    }
+  },
+  "edge_low_12": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 39.56194305203456,
+        "ssim_y": 0.990275068925675,
+        "edge_width_lr": 1.1568538019293646,
+        "edge_overshoot_pct": 3.9580960309827757
+      },
+      "python_cpu": {
+        "psnr": 40.97415603805656,
+        "ssim_y": 0.9938904900581012,
+        "edge_width_lr": 0.9954390916869346,
+        "edge_overshoot_pct": 1.3825283016486187
+      },
+      "direct_cfa_oracle": {
+        "psnr": 40.1699631608734,
+        "ssim_y": 0.9948228957564282,
+        "edge_width_lr": 1.0266134743477906,
+        "edge_overshoot_pct": 0.16641867443457514
+      },
+      "estimated_no_ibp": {
+        "psnr": 40.92160087566781,
+        "ssim_y": 0.993613537282676,
+        "edge_width_lr": 1.0843155210086102,
+        "edge_overshoot_pct": 0.13767301080326
+      },
+      "oracle": {
+        "psnr": 43.02917450369003,
+        "ssim_y": 0.9958770222335245,
+        "edge_width_lr": 1.0003106175967407,
+        "edge_overshoot_pct": 1.224411670762171
+      },
+      "oracle_matched": {
+        "psnr": 43.02917450369003,
+        "ssim_y": 0.9958770222335245,
+        "edge_width_lr": 1.0003106175967407,
+        "edge_overshoot_pct": 1.224411670762171
+      },
+      "oracle_no_ibp": {
+        "psnr": 42.423207771770144,
+        "ssim_y": 0.9951352685791236,
+        "edge_width_lr": 1.0877821927142826,
+        "edge_overshoot_pct": 0.11210686418155055
+      },
+      "rust": {
+        "psnr": 41.262151953993545,
+        "ssim_y": 0.9942980132189344,
+        "edge_width_lr": 0.9972220900550306,
+        "edge_overshoot_pct": 1.3985075473914483
+      },
+      "rust_map": {
+        "psnr": 40.51009825902891,
+        "ssim_y": 0.9936636554655092,
+        "edge_width_lr": 0.4802979163293202,
+        "edge_overshoot_pct": 17.49335292639895
+      }
+    },
+    "truth_energy_above_lr_nyquist": 0.0048848128198189,
+    "direct_cfa_coverage": 1.0,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 12,
+        "iterations": 73
+      }
+    }
+  },
+  "edge_high_4": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 30.640137135671797,
+        "ssim_y": 0.9022108413013773,
+        "edge_width_lr": 1.1813558749691668,
+        "edge_overshoot_pct": 3.913958657410631
+      },
+      "python_cpu": {
+        "psnr": 35.093557439918534,
+        "ssim_y": 0.9671971022671166,
+        "edge_width_lr": 1.0916000937465262,
+        "edge_overshoot_pct": 1.1980672585136691
+      },
+      "direct_cfa_oracle": {
+        "psnr": 29.322813152367942,
+        "ssim_y": 0.9141222378777,
+        "edge_width_lr": 1.1818563526400112,
+        "edge_overshoot_pct": 1.439997811242466
+      },
+      "estimated_no_ibp": {
+        "psnr": 34.38842472786692,
+        "ssim_y": 0.9501862662934841,
+        "edge_width_lr": 1.1846283669336712,
+        "edge_overshoot_pct": 0.9582794927178402
+      },
+      "oracle": {
+        "psnr": 36.63595540101071,
+        "ssim_y": 0.9782940182303399,
+        "edge_width_lr": 1.0630055039164197,
+        "edge_overshoot_pct": 1.6856674241945984
+      },
+      "oracle_matched": {
+        "psnr": 36.63595540101071,
+        "ssim_y": 0.9782940182303399,
+        "edge_width_lr": 1.0630055039164197,
+        "edge_overshoot_pct": 1.6856674241945984
+      },
+      "oracle_no_ibp": {
+        "psnr": 35.9250261509049,
+        "ssim_y": 0.9650696499294481,
+        "edge_width_lr": 1.1626906063538671,
+        "edge_overshoot_pct": 0.5919615366258207
+      },
+      "rust": {
+        "psnr": 35.09053322434809,
+        "ssim_y": 0.9671486379584664,
+        "edge_width_lr": 1.0913048969676833,
+        "edge_overshoot_pct": 1.2039606717168536
+      },
+      "rust_map": {
+        "psnr": 21.14061661084829,
+        "ssim_y": 0.6221762261511385,
+        "edge_width_lr": 0.5411339848450258,
+        "edge_overshoot_pct": 12.402893263380806
+      }
+    },
+    "truth_energy_above_lr_nyquist": 0.0048848128198189,
+    "direct_cfa_coverage": 0.6666666865348816,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 4,
+        "iterations": 73
+      }
+    }
+  },
+  "edge_high_12": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 30.640137135671797,
+        "ssim_y": 0.9022108413013773,
+        "edge_width_lr": 1.1813558749691668,
+        "edge_overshoot_pct": 3.913958657410631
+      },
+      "python_cpu": {
+        "psnr": 38.10958679002238,
+        "ssim_y": 0.9853919902380002,
+        "edge_width_lr": 1.0631953624350008,
+        "edge_overshoot_pct": 1.0341326755763867
+      },
+      "direct_cfa_oracle": {
+        "psnr": 32.73638335602066,
+        "ssim_y": 0.9546638247685497,
+        "edge_width_lr": 1.0183976470871907,
+        "edge_overshoot_pct": 1.0614950011523978
+      },
+      "estimated_no_ibp": {
+        "psnr": 37.536424873154466,
+        "ssim_y": 0.9778494337049712,
+        "edge_width_lr": 1.1617692690537917,
+        "edge_overshoot_pct": 0.637988715597837
+      },
+      "oracle": {
+        "psnr": 39.36842722583591,
+        "ssim_y": 0.988572952296513,
+        "edge_width_lr": 1.0108014737060536,
+        "edge_overshoot_pct": 0.8092489427587662
+      },
+      "oracle_matched": {
+        "psnr": 39.36842722583591,
+        "ssim_y": 0.988572952296513,
+        "edge_width_lr": 1.0108014737060536,
+        "edge_overshoot_pct": 0.8092489427587662
+      },
+      "oracle_no_ibp": {
+        "psnr": 38.5913369247872,
+        "ssim_y": 0.9816700761723894,
+        "edge_width_lr": 1.1062402651343108,
+        "edge_overshoot_pct": 0.47629983179094687
+      },
+      "rust": {
+        "psnr": 38.19318377824243,
+        "ssim_y": 0.9851009991225416,
+        "edge_width_lr": 1.059417181437522,
+        "edge_overshoot_pct": 0.909307304969766
+      },
+      "rust_map": {
+        "psnr": 23.58387465900826,
+        "ssim_y": 0.8268971385101535,
+        "edge_width_lr": 0.45284423166545973,
+        "edge_overshoot_pct": 16.351035076695663
+      }
+    },
+    "truth_energy_above_lr_nyquist": 0.0048848128198189,
+    "direct_cfa_coverage": 1.0,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 12,
+        "iterations": 73
+      }
+    }
+  },
+  "flat_low_4": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 47.37585835576024,
+        "ssim_y": 0.9973555225878536,
+        "flat_noise_y": 0.0018135893232331694,
+        "flat_bias_y": -3.9867771265781394e-05
+      },
+      "python_cpu": {
+        "psnr": 51.6172718234714,
+        "ssim_y": 0.9991605893085527,
+        "flat_noise_y": 0.0008594669273563476,
+        "flat_bias_y": -8.140421898203739e-05
+      },
+      "direct_cfa_oracle": {
+        "psnr": 46.87824560653078,
+        "ssim_y": 0.9975874240281448,
+        "flat_noise_y": 0.0014903054069416459,
+        "flat_bias_y": -4.636953149054771e-05
+      },
+      "estimated_no_ibp": {
+        "psnr": 51.16179690834478,
+        "ssim_y": 0.9988160309244966,
+        "flat_noise_y": 0.0010603196094396185,
+        "flat_bias_y": -8.415306297569034e-05
+      },
+      "oracle": {
+        "psnr": 53.35468667922939,
+        "ssim_y": 0.9994824631888136,
+        "flat_noise_y": 0.000806679039066941,
+        "flat_bias_y": -6.904466330681256e-05
+      },
+      "oracle_matched": {
+        "psnr": 53.35468667922939,
+        "ssim_y": 0.9994824631888136,
+        "flat_noise_y": 0.000806679039066941,
+        "flat_bias_y": -6.904466330681256e-05
+      },
+      "oracle_no_ibp": {
+        "psnr": 52.848381422799605,
+        "ssim_y": 0.9992191648736056,
+        "flat_noise_y": 0.0009850014873657564,
+        "flat_bias_y": -6.803719258120035e-05
+      },
+      "rust": {
+        "psnr": 51.613375885821206,
+        "ssim_y": 0.9991584882124941,
+        "flat_noise_y": 0.0008590931264333949,
+        "flat_bias_y": -8.123447804585472e-05
+      },
+      "rust_map": {
+        "psnr": 47.38248343221763,
+        "ssim_y": 0.998212823303769,
+        "flat_noise_y": 0.0013774724624401747,
+        "flat_bias_y": -0.00016899699916569948
+      }
+    },
+    "truth_energy_above_lr_nyquist": 4.161316839882465e-11,
+    "direct_cfa_coverage": 0.6666666865348816,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 4,
+        "iterations": 73
+      }
+    }
+  },
+  "flat_low_12": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 47.37585835576024,
+        "ssim_y": 0.9973555225878536,
+        "flat_noise_y": 0.0018135893232331694,
+        "flat_bias_y": -3.9867771265781394e-05
+      },
+      "python_cpu": {
+        "psnr": 53.242732458592606,
+        "ssim_y": 0.9995471154101295,
+        "flat_noise_y": 0.0005360099145725455,
+        "flat_bias_y": -2.055514409249851e-05
+      },
+      "direct_cfa_oracle": {
+        "psnr": 49.47728250759766,
+        "ssim_y": 0.9988921513656548,
+        "flat_noise_y": 0.0010676657937236159,
+        "flat_bias_y": 9.502310582325198e-06
+      },
+      "estimated_no_ibp": {
+        "psnr": 53.16000359015316,
+        "ssim_y": 0.9994205154152516,
+        "flat_noise_y": 0.0006594134342969382,
+        "flat_bias_y": -1.7946407615044918e-05
+      },
+      "oracle": {
+        "psnr": 56.07281207611608,
+        "ssim_y": 0.9997547777043937,
+        "flat_noise_y": 0.0005184517359036392,
+        "flat_bias_y": -1.6619511697815347e-05
+      },
+      "oracle_matched": {
+        "psnr": 56.07281207611608,
+        "ssim_y": 0.9997547777043937,
+        "flat_noise_y": 0.0005184517359036392,
+        "flat_bias_y": -1.6619511697815347e-05
+      },
+      "oracle_no_ibp": {
+        "psnr": 55.651154884447024,
+        "ssim_y": 0.9996252644259406,
+        "flat_noise_y": 0.0006467050694751154,
+        "flat_bias_y": -1.4515131253220041e-05
+      },
+      "rust": {
+        "psnr": 53.32616322921008,
+        "ssim_y": 0.9995548741124348,
+        "flat_noise_y": 0.0005268780960627385,
+        "flat_bias_y": -1.796258603152825e-05
+      },
+      "rust_map": {
+        "psnr": 50.57113131853054,
+        "ssim_y": 0.9989243376231863,
+        "flat_noise_y": 0.0010071766314877278,
+        "flat_bias_y": -0.00015199322413611514
+      }
+    },
+    "truth_energy_above_lr_nyquist": 4.161316839882465e-11,
+    "direct_cfa_coverage": 1.0,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 12,
+        "iterations": 73
+      }
+    }
+  },
+  "flat_high_4": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 31.07905492424859,
+        "ssim_y": 0.9034879907326198,
+        "flat_noise_y": 0.01219638965275625,
+        "flat_bias_y": -0.0014712329845041614
+      },
+      "python_cpu": {
+        "psnr": 35.338103129547584,
+        "ssim_y": 0.9546357257819948,
+        "flat_noise_y": 0.007551572183692277,
+        "flat_bias_y": -0.0005983705554706481
+      },
+      "direct_cfa_oracle": {
+        "psnr": 31.725908698353802,
+        "ssim_y": 0.9171701873411294,
+        "flat_noise_y": 0.009844551291489987,
+        "flat_bias_y": -0.0002264285279334425
+      },
+      "estimated_no_ibp": {
+        "psnr": 35.69672367507102,
+        "ssim_y": 0.9559225120315623,
+        "flat_noise_y": 0.0074347115712390215,
+        "flat_bias_y": -0.0005882399321659398
+      },
+      "oracle": {
+        "psnr": 36.795334729484765,
+        "ssim_y": 0.965228150759675,
+        "flat_noise_y": 0.006625228697167381,
+        "flat_bias_y": -0.0002979962690322814
+      },
+      "oracle_matched": {
+        "psnr": 36.795334729484765,
+        "ssim_y": 0.965228150759675,
+        "flat_noise_y": 0.006625228697167381,
+        "flat_bias_y": -0.0002979962690322814
+      },
+      "oracle_no_ibp": {
+        "psnr": 37.20017717470896,
+        "ssim_y": 0.9695239047881048,
+        "flat_noise_y": 0.006214241526233426,
+        "flat_bias_y": -0.00030039268786102445
+      },
+      "rust": {
+        "psnr": 35.42892875487361,
+        "ssim_y": 0.9522637465137036,
+        "flat_noise_y": 0.007744711046118019,
+        "flat_bias_y": -0.0005841541716136165
+      },
+      "rust_map": {
+        "psnr": 30.758481009486598,
+        "ssim_y": 0.8798813720234056,
+        "flat_noise_y": 0.011086858365515227,
+        "flat_bias_y": -0.0003822676047229873
+      }
+    },
+    "truth_energy_above_lr_nyquist": 4.161316839882465e-11,
+    "direct_cfa_coverage": 0.6666666865348816,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 4,
+        "iterations": 73
+      }
+    }
+  },
+  "flat_high_12": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 31.07905492424859,
+        "ssim_y": 0.9034879907326198,
+        "flat_noise_y": 0.01219638965275625,
+        "flat_bias_y": -0.0014712329845041614
+      },
+      "python_cpu": {
+        "psnr": 38.9147649682271,
+        "ssim_y": 0.9804713331260587,
+        "flat_noise_y": 0.00480353848546424,
+        "flat_bias_y": -0.00017062699997530206
+      },
+      "direct_cfa_oracle": {
+        "psnr": 33.421263146111315,
+        "ssim_y": 0.9568563247249756,
+        "flat_noise_y": 0.006841478854614862,
+        "flat_bias_y": -3.1278775154937614e-05
+      },
+      "estimated_no_ibp": {
+        "psnr": 39.32390075701808,
+        "ssim_y": 0.9821940047236826,
+        "flat_noise_y": 0.0045336668925965735,
+        "flat_bias_y": -0.00018903111407209442
+      },
+      "oracle": {
+        "psnr": 40.40395564193338,
+        "ssim_y": 0.9845000186983581,
+        "flat_noise_y": 0.004295206357370583,
+        "flat_bias_y": -0.00011056106051162704
+      },
+      "oracle_matched": {
+        "psnr": 40.40395564193338,
+        "ssim_y": 0.9845000186983581,
+        "flat_noise_y": 0.004295206357370583,
+        "flat_bias_y": -0.00011056106051162704
+      },
+      "oracle_no_ibp": {
+        "psnr": 40.70596086924751,
+        "ssim_y": 0.9859749959670424,
+        "flat_noise_y": 0.00409422250578256,
+        "flat_bias_y": -0.00011194701662809928
+      },
+      "rust": {
+        "psnr": 38.99352711291335,
+        "ssim_y": 0.9806773745995044,
+        "flat_noise_y": 0.004721098206889842,
+        "flat_bias_y": -0.00020186827470196388
+      },
+      "rust_map": {
+        "psnr": 31.311763247911113,
+        "ssim_y": 0.9357319438585862,
+        "flat_noise_y": 0.00734255596012,
+        "flat_bias_y": -0.00016501487147642269
+      }
+    },
+    "truth_energy_above_lr_nyquist": 4.161316839882465e-11,
+    "direct_cfa_coverage": 1.0,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 12,
+        "iterations": 73
+      }
+    }
+  },
+  "colour_low_4": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 22.853008646592592,
+        "ssim_y": 0.9980951624883263
+      },
+      "python_cpu": {
+        "psnr": 21.97682787138051,
+        "ssim_y": 0.9973168067160596
+      },
+      "direct_cfa_oracle": {
+        "psnr": 27.084873063418353,
+        "ssim_y": 0.9857060014928772
+      },
+      "estimated_no_ibp": {
+        "psnr": 22.013334256359723,
+        "ssim_y": 0.9960885645491485
+      },
+      "oracle": {
+        "psnr": 23.585281180927456,
+        "ssim_y": 0.9991974674500748
+      },
+      "oracle_matched": {
+        "psnr": 23.585281180927456,
+        "ssim_y": 0.9991974674500748
+      },
+      "oracle_no_ibp": {
+        "psnr": 23.402741978392392,
+        "ssim_y": 0.9978666056525959
+      },
+      "rust": {
+        "psnr": 21.985869600038118,
+        "ssim_y": 0.9974354531835713
+      },
+      "rust_map": {
+        "psnr": 19.252062616692946,
+        "ssim_y": 0.9305027398322921
+      }
+    },
+    "truth_energy_above_lr_nyquist": 1.6670410189740645e-09,
+    "direct_cfa_coverage": 0.6666666865348816,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 4,
+        "iterations": 73
+      }
+    }
+  },
+  "colour_low_12": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 22.853008646592592,
+        "ssim_y": 0.9980951624883263
+      },
+      "python_cpu": {
+        "psnr": 21.758725699319367,
+        "ssim_y": 0.9961384133096679
+      },
+      "direct_cfa_oracle": {
+        "psnr": 34.784063297323875,
+        "ssim_y": 0.9971871089413721
+      },
+      "estimated_no_ibp": {
+        "psnr": 21.754964342395766,
+        "ssim_y": 0.9948145175919797
+      },
+      "oracle": {
+        "psnr": 24.825355066062706,
+        "ssim_y": 0.9992604907583358
+      },
+      "oracle_matched": {
+        "psnr": 24.825355066062706,
+        "ssim_y": 0.9992604907583358
+      },
+      "oracle_no_ibp": {
+        "psnr": 24.436035788104387,
+        "ssim_y": 0.9980277082688555
+      },
+      "rust": {
+        "psnr": 21.75769500233357,
+        "ssim_y": 0.9961506666639766
+      },
+      "rust_map": {
+        "psnr": 18.03438994862986,
+        "ssim_y": 0.9395422672470474
+      }
+    },
+    "truth_energy_above_lr_nyquist": 1.6670410189740645e-09,
+    "direct_cfa_coverage": 1.0,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 12,
+        "iterations": 73
+      }
+    }
+  },
+  "colour_high_4": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 22.198654047363373,
+        "ssim_y": 0.9428367254227366
+      },
+      "python_cpu": {
+        "psnr": 20.158952603933116,
+        "ssim_y": 0.8351732230528445
+      },
+      "direct_cfa_oracle": {
+        "psnr": 25.889532604778772,
+        "ssim_y": 0.940161624922498
+      },
+      "estimated_no_ibp": {
+        "psnr": 20.945181527192137,
+        "ssim_y": 0.9655552522198648
+      },
+      "oracle": {
+        "psnr": 23.358426655240486,
+        "ssim_y": 0.9781955623974282
+      },
+      "oracle_matched": {
+        "psnr": 23.165395393607405,
+        "ssim_y": 0.9677089871383292
+      },
+      "oracle_no_ibp": {
+        "psnr": 23.199838206403008,
+        "ssim_y": 0.9788471536511437
+      },
+      "rust": {
+        "psnr": 20.872318825040217,
+        "ssim_y": 0.9644766535527116
+      },
+      "rust_map": {
+        "psnr": 18.859928849610505,
+        "ssim_y": 0.8371270307133584
+      }
+    },
+    "truth_energy_above_lr_nyquist": 1.6670410189740645e-09,
+    "direct_cfa_coverage": 0.6666666865348816,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 3,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 4,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 3,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 4,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 3,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 3,
+        "iterations": 73
+      }
+    }
+  },
+  "colour_high_12": {
+    "metrics": {
+      "bicubic": {
+        "psnr": 22.198654047363373,
+        "ssim_y": 0.9428367254227366
+      },
+      "python_cpu": {
+        "psnr": 20.77097611919897,
+        "ssim_y": 0.9686734736612728
+      },
+      "direct_cfa_oracle": {
+        "psnr": 31.158070035807786,
+        "ssim_y": 0.9728449357167313
+      },
+      "estimated_no_ibp": {
+        "psnr": 20.97539492252032,
+        "ssim_y": 0.9839087327019799
+      },
+      "oracle": {
+        "psnr": 24.689905683299184,
+        "ssim_y": 0.9894537516020867
+      },
+      "oracle_matched": {
+        "psnr": 24.70332767522537,
+        "ssim_y": 0.9879690836808432
+      },
+      "oracle_no_ibp": {
+        "psnr": 24.318226119421716,
+        "ssim_y": 0.9886991832353131
+      },
+      "rust": {
+        "psnr": 20.93967652749789,
+        "ssim_y": 0.9848545462219832
+      },
+      "rust_map": {
+        "psnr": 18.176408251939165,
+        "ssim_y": 0.8703281651069038
+      }
+    },
+    "truth_energy_above_lr_nyquist": 1.6670410189740645e-09,
+    "direct_cfa_coverage": 1.0,
+    "rust_metadata": {
+      "estimated_no_ibp": {
+        "kept": 11,
+        "iterations": 0
+      },
+      "oracle": {
+        "kept": 12,
+        "iterations": 1
+      },
+      "oracle_matched": {
+        "kept": 11,
+        "iterations": 1
+      },
+      "oracle_no_ibp": {
+        "kept": 12,
+        "iterations": 0
+      },
+      "rust": {
+        "kept": 11,
+        "iterations": 1
+      },
+      "rust_map": {
+        "kept": 11,
+        "iterations": 73
+      }
+    }
+  }
+}

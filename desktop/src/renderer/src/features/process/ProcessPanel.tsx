@@ -1,10 +1,3 @@
-/**
- * Process panel: free-form SR ratio with live requested-vs-achievable feedback,
- * motion sufficiency message, and the Process / Cancel actions. SPEC §10.
- *
- * Progress is no longer rendered here — App owns the progress bar in the
- * static-scene warning slot (see ARCHITECTURE.md).
- */
 import type { MotionInfo } from '../../api/types'
 import { Badge, Button, Card } from '../../ui'
 import { MotionFeedback } from './MotionFeedback'
@@ -60,7 +53,6 @@ export function ProcessPanel({
       <div className="stack">
         <SrRatioInput value={srRatio} onChange={onSrRatioChange} disabled={busy} />
 
-        {/* Requested vs achievable ------------------------------------------- */}
         <div className="sr-feedback">
           <div className="sr-feedback__head">
             <span className="field__label">{t('Requested vs achievable')}</span>
@@ -82,10 +74,8 @@ export function ProcessPanel({
           )}
         </div>
 
-        {/* Motion sufficiency ------------------------------------------------ */}
         <MotionFeedback motion={motion} />
 
-        {/* Actions ----------------------------------------------------------- */}
         <div className="row">
           <Button
             variant="primary"

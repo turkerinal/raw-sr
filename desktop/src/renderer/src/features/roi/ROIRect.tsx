@@ -1,8 +1,3 @@
-/**
- * Presentational pieces of the ROI editor: the translucent overlay rectangle
- * (with its 8 resize handles) drawn on top of the preview, and the numeric
- * readout row for one ROI.
- */
 import type { CSSProperties } from 'react'
 import type { Rect } from '../../api/types'
 import { Button, NumberField } from '../../ui'
@@ -20,11 +15,9 @@ export interface RoiBoxProps {
   kind: RoiRectId
   sensorWidth: number
   sensorHeight: number
-  /** The rect currently being edited (the panel's active rect). */
   active?: boolean
 }
 
-/** A rectangle positioned as a percentage of the rendered preview box. */
 export function RoiBox({ rect, kind, sensorWidth, sensorHeight, active = false }: RoiBoxProps) {
   const [x, y, w, h] = rect
   const style: CSSProperties = {
@@ -54,7 +47,6 @@ export interface RoiReadoutProps {
   onClear: () => void
 }
 
-/** Editable x/y/w/h readout for a single ROI, with a clear button. */
 export function RoiReadout({ kind, rect, sensorWidth, sensorHeight, onChange, onClear }: RoiReadoutProps) {
   const maxAt = (index: number) => (index === 0 || index === 2 ? sensorWidth : sensorHeight)
   return (

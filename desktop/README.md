@@ -1,19 +1,15 @@
-# raw_sr desktop (Electron + React + TypeScript)
+# raw-sr desktop (Tauri + React + TypeScript)
 
-A modern desktop UI over the existing `raw_sr` multi-frame super-resolution
-engine. The Python core (`raw_sr/core`) is unchanged; this app adds an
-Electron/React front end and a small FastAPI backend that exposes the engine.
+A desktop interface for classical RAW multi-frame super-resolution. The React
+renderer calls the Rust engine through Tauri v2 IPC.
 
 ## Architecture
 
-See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for the frozen interface contract
-(HTTP API, IPC bridge, design system, feature props).
+See [`ARCHITECTURE.md`](./ARCHITECTURE.md) for the processing command contract,
+native shell and renderer components.
 
 ```
-Electron main ──spawn──► python -m desktop.backend.server  (FastAPI)
-      │                                   ▲
-      └── BrowserWindow ──HTTP────────────┘
-              React + TypeScript renderer
+React + TypeScript ──invoke──► Tauri v2 ──► Rust SR engine
 ```
 
 ## Result panel: alignment success, comparison, and zoom/pan
@@ -39,8 +35,8 @@ Electron main ──spawn──► python -m desktop.backend.server  (FastAPI)
   mentioned. The legacy PySide UI (`raw_sr/ui/worker.py:142`) publishes that
   same coverage array under the name `snr_map`; that label is wrong. It is
   reported, not edited here, because `raw_sr/` belongs to another owner.
-- The backend result JSON exposes this as the `alignment` field (previously
-  `confidence`). `POST /api/jobs/{id}/render` returns both `fused` and
+- The result JSON exposes this as the `alignment` field.
+  The `render` command returns both `fused` and
   `before`, each rendered with the same view transform.
 
 ## Honest metrics in the result panel
@@ -62,17 +58,11 @@ Electron main ──spawn──► python -m desktop.backend.server  (FastAPI)
   mixed-noise burst, which is exactly what the sharpness-per-noise weighting is
   for.
 
-## Memory guard
+## Memory reporting
 
-The backend refuses an HR output larger than the memory budget *before* the
-burst is decoded: `POST /api/process` answers **413** with an actionable
-message ("Not enough memory … reduce the SR ratio or the ROI"), and a job-time
-`MemoryError` from the core is mapped to a readable error with
-`error_kind: "memory"` instead of a traceback. A run between 75 % and 100 % of
-the budget still completes; the core's `RuntimeWarning` is captured and shown
-as a non-fatal "Memory heads-up" note above the comparison. The optional
-`memory_budget_bytes` request field raises the ceiling (default: 60 % of
-available memory, clamped 2–6 GiB).
+The renderer shows errors returned by `process`, gives job failures marked
+`error_kind: "memory"` their own message, and displays any non-fatal
+`report.memory_warning` above the comparison.
 
 ## ROI panel
 
@@ -90,7 +80,8 @@ available memory, clamped 2–6 GiB).
 
 ## Files panel
 
-A compact **names-only** list (no thumbnails). When processing finishes, each
+A compact **names-only** list (no thumbnails). Choose the burst from the native
+file picker or drop the files on the window. When processing finishes, each
 frame shows its **kept/dropped status under its name in the same cell**;
 clicking a frame opens it in the ROI panel.
 
@@ -100,7 +91,7 @@ The static-scene warning slot is hidden while a job runs and replaced by the
 progress bar; on success a green "completed" line shows briefly, then the
 slot hides.
 
-## SR core algorithm
+## Python reference: SR core algorithm
 
 The classical-only SR core was refined for clarity and sharpness:
 
@@ -149,41 +140,47 @@ above-Nyquist band rose ≈ 0.3% → 12.6%.
 
 ## Prerequisites
 
-- Node.js 20+ (verified on 24)
-- Python 3.11+ with the repo's runtime deps and the backend deps:
-
-```bash
-# from the repository root
-python3 -m venv venv
-venv/bin/pip install -r requirements.txt
-venv/bin/pip install -r desktop/backend/requirements.txt
-```
+- Node.js 20.19+, 22.12+ or 24+ and npm.
+- A current stable Rust toolchain and the [Tauri v2 platform prerequisites](https://v2.tauri.app/start/prerequisites/).
+- On Linux, WebKitGTK 4.1 and GTK 3 development packages.
 
 ## Develop
 
 ```bash
 cd desktop
-npm install
-npm run dev        # launches Electron + Vite with hot reload
+npm ci
+npm run dev
 ```
 
-The Electron main process starts the backend automatically using the repo
-`venv` (override with `RAW_SR_PYTHON=/path/to/python`).
-
-Each launch uses a fresh API token; see "Access control and lifetime" in
-`ARCHITECTURE.md` before calling the backend from another program.
+`desktop/run.sh` also launches the development app from the repository root.
+`npm run dev:web` starts the renderer alone for browser preview.
 
 ## Build
 
 ```bash
-npm run typecheck  # tsc for main + renderer
-npm run build      # electron-vite production build into out/
-npm run package    # electron-builder installers (optional)
+npm test
+npm run typecheck
+npm run build
+npm run package
 ```
 
-## Verify the backend headlessly
+`npm run build` writes the renderer to `dist/`. `npm run package` builds the
+desktop app and packages it for the host platform: Linux AppImage, Windows
+NSIS or macOS DMG. Bundles are placed under `src-tauri/target/release/bundle/`.
+The Linux AppImage can add an application menu entry and icon from inside
+the app.
+
+## Verify the native build
+
+Build the desktop binary with `npm run package -- --no-bundle`. On Linux run
+`tauri-driver` with `WebKitWebDriver` installed, then run:
 
 ```bash
-venv/bin/python -m pytest desktop/backend/tests -q
-node desktop/scripts/e2e-smoke.mjs     # boots the backend, drives the API
+cargo test --manifest-path src-tauri/Cargo.toml
+npm run test:e2e
 ```
+
+The smoke test loads the repository's synthetic DNG burst and checks analysis,
+processing, previews and both TIFF exports through real IPC. Pass a DNG
+directory with `npm run test:e2e -- /path/to/burst`, or set `RAW_SR_BINARY` to
+test a different desktop build.

@@ -1,15 +1,3 @@
-/**
- * Metrics grid for the result report (SPEC §10).
- *
- * Surfaces the registration / quality metrics from `report.metrics` together
- * with the run summary from `report` (frames used, HR shape, ROI).
- *
- * The detail tile is deliberately the figure measured against ONE frame
- * (`hf_gain_db_vs_single`), not the core's `hf_gain_db` (which compares with
- * the denoised LR stack, i.e. acutance relative to an already-averaged
- * baseline). The stack-relative numbers live in the result panel's Advanced
- * section, where they cannot be read as a resolution "proof".
- */
 import type { Report } from '../../api/types'
 import { t } from '../../i18n'
 

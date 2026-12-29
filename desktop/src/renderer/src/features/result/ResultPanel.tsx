@@ -1,11 +1,3 @@
-/**
- * Result panel: alignment verdict, before/after comparison (each pane
- * independently zoomable), run metrics, live non-destructive view transform
- * controls, the per-pixel quality map and export. SPEC §10.
- *
- * Layout order (top → bottom): warnings → Alignment → Comparison → Metrics →
- * View Transform → Quality map.
- */
 import type { Alignment, ResultPayload, ViewTransform } from '../../api/types'
 import { Badge, Button, Card, EmptyState, Slider, ZoomPanView } from '../../ui'
 import { AlignmentView, levelLabel } from './AlignmentView'
@@ -27,12 +19,6 @@ const TONE: Record<Alignment['level'], 'ok' | 'warn' | 'bad'> = {
   bad: 'bad'
 }
 
-/**
- * Compact fusion-engine text from the additive result-metrics keys
- * (`opencl_scatter`, `opencl_device` — see desktop/ARCHITECTURE.md). Returns
- * null when the backend reported no engine (older backend), so the panel
- * renders no line rather than guessing.
- */
 function engineText(metrics: {
   fusion?: unknown
   fusion_reason?: unknown
@@ -40,33 +26,27 @@ function engineText(metrics: {
   opencl_scatter?: unknown
   opencl_device?: unknown
 }): string | null {
-  // The 2x default MAP solver runs on CUDA and never uses the OpenCL drizzle
-  // scatter, so opencl_scatter reads 'unavailable' for it; name it instead.
   if (metrics.fusion === 'map') {
-    return metrics.cfa_kr_engine === 'cpu' ? t('MAP solver (CPU)') : t('MAP solver (CUDA GPU)')
+    if (metrics.cfa_kr_engine === 'cpu' || metrics.opencl_scatter === 'cpu') return t('MAP solver (CPU)')
+    if (metrics.cfa_kr_engine === 'gpu' || metrics.opencl_scatter === 'gpu') return t('MAP solver (GPU)')
+    return t('MAP solver')
   }
-  // MAP was meant to run but could not (e.g. too little free VRAM): say so.
   if (typeof metrics.fusion_reason === 'string' && metrics.fusion_reason.includes('fell back')) {
     return `Drizzle — ${tMessage(metrics.fusion_reason)}`
   }
+  if (metrics.fusion === 'demosaic_drizzle') return 'Drizzle'
   if (metrics.opencl_scatter === 'gpu') {
     const device =
       typeof metrics.opencl_device === 'string' && metrics.opencl_device
         ? metrics.opencl_device
         : null
-    return device ? `GPU (OpenCL) — ${device}` : 'GPU (OpenCL)'
+    return device ? `GPU — ${device}` : 'GPU'
   }
-  if (metrics.opencl_scatter === 'cpu') return t('CPU (OpenCL declined)')
-  if (metrics.opencl_scatter === 'unavailable') return t('CPU (OpenCL unavailable)')
+  if (metrics.opencl_scatter === 'cpu') return 'CPU'
+  if (metrics.opencl_scatter === 'unavailable') return t('CPU (GPU unavailable)')
   return null
 }
 
-/**
- * One-line ghost-suppression verdict from the additive result-metrics keys
- * (`robust_active`, `robust_reason` — see desktop/ARCHITECTURE.md). Returns
- * null when the backend reported no verdict (older backend), so the panel
- * renders no line rather than guessing.
- */
 function ghostText(metrics: {
   robust_active?: unknown
   robust_reason?: unknown
@@ -80,12 +60,6 @@ function ghostText(metrics: {
   return reason ? `${state} — ${tMessage(reason)}` : state
 }
 
-/**
- * One-line IBP (iterative back-projection) configuration from the additive
- * `ibp_summary` / `ibp_iterations` metrics (see docs/IBP_AND_HELDOUT.md).
- * `ibp_summary` is '' when the core ran with IBP off. Returns null when the
- * backend reported neither key (older backend), so no line is rendered.
- */
 function refinementText(metrics: {
   ibp_summary?: unknown
   ibp_iterations?: unknown
@@ -101,12 +75,6 @@ function refinementText(metrics: {
   return null
 }
 
-/**
- * Drizzle deposit configuration from the additive `drizzle_subsamples` /
- * `drizzle_pixfrac` metrics. `pixfrac` is the footprint in LR pixels, so the
- * sub-sample lattice is quoted per axis (2/3/3 at 2x/3x/4x by default).
- * Returns null when neither key is present (older backend).
- */
 function depositText(metrics: {
   drizzle_subsamples?: unknown
   drizzle_pixfrac?: unknown
@@ -127,7 +95,6 @@ function depositText(metrics: {
   return parts.length ? parts.join(' · ') : null
 }
 
-/** Non-empty metrics detail line (label + value), or nothing. */
 function metricLine(label: string, value: string | null) {
   if (!value) return null
   return (
@@ -152,11 +119,6 @@ function num(v: unknown, digits = 2): string | null {
   return finite(v) ? v.toFixed(digits) : null
 }
 
-/**
- * Compact per-frame noise estimate: the sigma of the noise the fusion weight
- * divided by (`metrics.frame_noise_sigma`, linear units), shown as a count and
- * a range so a mixed-noise burst is visible at a glance.
- */
 function noiseText(metrics: { frame_noise_sigma?: unknown }): string | null {
   const raw = metrics.frame_noise_sigma
   if (!Array.isArray(raw)) return null
@@ -173,7 +135,6 @@ function noiseText(metrics: { frame_noise_sigma?: unknown }): string | null {
   )
 }
 
-/** Weight spread: max/min of the normalised fusion weights, 1.00 = uniform. */
 function spreadText(metrics: { fusion_weight_spread?: unknown }): string | null {
   const v = metrics.fusion_weight_spread
   if (!finite(v) || v <= 0) return null
@@ -192,9 +153,8 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
   const { report, images, alignment } = result
   const qualityMap = typeof alignment.map === 'string' ? alignment.map.trim() : ''
   const isMap = report.metrics.fusion === 'map'
-  // The core falls back to drizzle when an automatically chosen MAP run fails.
   const fusionReason = String(report.metrics.fusion_reason ?? '')
-  const mapFellBack = !isMap && fusionReason.includes('map failed')
+  const mapFellBack = !isMap && fusionReason.toLowerCase().includes('map failed')
   const mapOutOfMemory = /out ?of ?memory/i.test(fusionReason)
   const engine = engineText(
     report.metrics as { fusion?: unknown; fusion_reason?: unknown; cfa_kr_engine?: unknown; opencl_scatter?: unknown; opencl_device?: unknown }
@@ -283,12 +243,10 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
           </div>
         )}
 
-        {/* 1 — Alignment (top, whenever a result exists) */}
         <AlignmentView alignment={alignment} />
 
         <div className="divider" />
 
-        {/* 2 — Comparison: two panes, each independently zoomable */}
         <div className="stack">
           <div className="row row--between">
             <h3 className="result__section-title">{t('Comparison')}</h3>
@@ -324,7 +282,6 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
 
         <div className="divider" />
 
-        {/* 3 — Metrics */}
         <MetricsGrid report={report} />
         <p className="small faint result__metric-note">
           {rich(
@@ -334,8 +291,7 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
           )}
         </p>
         {metricLine('Fusion engine', engine)}
-        {/* IBP and the drizzle deposit belong to the demosaic_drizzle path;
-            a MAP result did not run them, so their lines are hidden. */}
+        {metricLine('Engine choice', fusionReason ? tMessage(fusionReason) : null)}
         {!isMap && metricLine('Refinement (IBP)', refinement)}
         {!isMap && metricLine('Drizzle deposit', deposit)}
         {metricLine('Ghost suppression', ghost)}
@@ -362,7 +318,6 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
 
         <div className="divider" />
 
-        {/* 4 — View transform */}
         <div className="stack result__view">
           <div className="row row--between">
             <h3 className="result__section-title">{t('View Transform')}</h3>
@@ -399,7 +354,6 @@ export function ResultPanel({ result, viewTransform, onViewTransformChange, onEx
 
         <div className="divider" />
 
-        {/* 5 — Quality map (bottom) */}
         <div className="stack result__quality">
           <div className="row row--between">
             <h3 className="result__section-title">{t('Quality map')}</h3>

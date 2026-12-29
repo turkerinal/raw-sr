@@ -1,5 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { isTauri } from '@tauri-apps/api/core'
+import { getCurrentWebview } from '@tauri-apps/api/webview'
+import { getCurrentWindow } from '@tauri-apps/api/window'
 import { api } from './api/client'
+import { errorMessage } from './api/invoke'
 import type {
   AnalyzeResponse,
   FrameInfo,
@@ -15,13 +19,11 @@ import { ROIPanel } from './features/roi/ROIPanel'
 import { ProcessPanel } from './features/process/ProcessPanel'
 import { ResultPanel } from './features/result/ResultPanel'
 import { LANGS, rich, setLang, t, tMessage, useLang } from './i18n'
+import { installMenuEntry, menuEntryMissing, openRawFiles, revealExport, saveTiff, showAbout } from './native'
 import appIcon from './assets/icon.svg'
 
 const DEFAULT_VIEW: ViewTransform = { gamma: 2.2, brightness: 0, contrast: 1 }
 
-// ---- GPU (OpenCL) preference -------------------------------------------------
-// Persisted user choice; mapped to the request's `use_opencl` field:
-//   'auto' -> null (backend/core auto-detects), 'on' -> true, 'off' -> false
 type GpuMode = 'auto' | 'on' | 'off'
 const GPU_MODES: GpuMode[] = ['auto', 'on', 'off']
 const GPU_MODE_STORAGE_KEY = 'rawsr.gpuMode'
@@ -31,15 +33,10 @@ function loadGpuMode(): GpuMode {
     const saved = window.localStorage.getItem(GPU_MODE_STORAGE_KEY)
     if (saved === 'on' || saved === 'off') return saved
   } catch {
-    /* storage unavailable (privacy mode) */
   }
   return 'auto'
 }
 
-// ---- Ghost suppression (robust fusion) preference ----------------------------
-// Persisted user choice; mapped to the request's `robust_fusion` field:
-//   'auto' -> null (core detects a moving subject / parallax and decides),
-//   'on' -> true (always robust weights), 'off' -> false (plain fusion)
 type GhostMode = 'auto' | 'on' | 'off'
 const GHOST_MODES: GhostMode[] = ['auto', 'on', 'off']
 const GHOST_MODE_STORAGE_KEY = 'rawsr.ghostMode'
@@ -49,103 +46,88 @@ function loadGhostMode(): GhostMode {
     const saved = window.localStorage.getItem(GHOST_MODE_STORAGE_KEY)
     if (saved === 'on' || saved === 'off') return saved
   } catch {
-    /* storage unavailable (privacy mode) */
   }
   return 'auto'
 }
 
 interface Capabilities {
-  opencl: boolean
-  cpuCount: number
-  /** Name of the OpenCL device the backend selected (null = none/older backend). */
+  gpu: boolean
   device: string | null
-  /** Auto-gate verdict from engine_status: whether the fusion/scatter engine
-   * will use the GPU ('gpu') or the CPU ('cpu'). null = older backend. */
   engineDecision: 'gpu' | 'cpu' | null
-  /** One-line why for engineDecision (e.g. 'calibration: CPU faster',
-   * 'pyopencl not importable in <exe>'). null = older backend. */
   engineReason: string | null
-  /** Interpreter the backend runs under; shown when the engine is on the CPU. */
-  pythonExecutable: string | null
-  /** Whether pyopencl is importable in that interpreter. */
-  pyopencl: boolean | null
 }
 
-/** Status-slot message, kept untranslated so it follows a language switch. */
 interface PhaseMessage {
   text: string
-  /** Backend detail for the `{error}` placeholder. */
   error?: string
 }
 
 function errorText(e: unknown): string {
-  return tMessage((e as Error).message)
+  return tMessage(errorMessage(e))
 }
 
 export function App() {
   const { toast } = useToast()
+  const desktop = isTauri()
+  const [frameless, setFrameless] = useState(false)
 
-  // Files
   const [frames, setFrames] = useState<FrameInfo[]>([])
   const [rejected, setRejected] = useState<RejectedFile[]>([])
-  const [loadingFiles, setLoadingFiles] = useState(false)
+  const [pendingImports, setPendingImports] = useState(0)
+  const pendingImportsRef = useRef(0)
+  const [draggingFiles, setDraggingFiles] = useState(false)
+  const loadingFiles = pendingImports > 0
   const [excluded, setExcluded] = useState<Set<string>>(new Set())
 
-  // ROI + ratio
   const [targetRoi, setTargetRoi] = useState<Rect | null>(null)
   const [searchArea, setSearchArea] = useState<Rect | null>(null)
   const [srRatio, setSrRatio] = useState(2)
   const [selectedId, setSelectedId] = useState<string | null>(null)
 
-  // Analysis feedback
   const [analysis, setAnalysis] = useState<AnalyzeResponse | null>(null)
 
-  // Processing
   const [busy, setBusy] = useState(false)
+  const processing = useRef(false)
   const [lastJobId, setLastJobId] = useState<string | null>(null)
   const [progress, setProgress] = useState(0)
   const [progressMessage, setProgressMessage] = useState('Ready.')
   const cancelRef = useRef(false)
 
-  // GPU (OpenCL) preference, persisted; sent as `use_opencl` on process requests.
   const [gpuMode, setGpuMode] = useState<GpuMode>(loadGpuMode)
   useEffect(() => {
     try {
       window.localStorage.setItem(GPU_MODE_STORAGE_KEY, gpuMode)
     } catch {
-      /* storage unavailable */
     }
   }, [gpuMode])
   const capabilities = useCapabilities()
 
-  // Ghost suppression preference, persisted; sent as `robust_fusion` on process.
   const [ghostMode, setGhostMode] = useState<GhostMode>(loadGhostMode)
   useEffect(() => {
     try {
       window.localStorage.setItem(GHOST_MODE_STORAGE_KEY, ghostMode)
     } catch {
-      /* storage unavailable */
     }
   }, [ghostMode])
 
-  // Result
   const [result, setResult] = useState<ResultPayload | null>(null)
   const [viewTransform, setViewTransform] = useState<ViewTransform>(DEFAULT_VIEW)
+  const pendingRender = useRef<{ jobId: string; transform: ViewTransform } | null>(null)
+  const rendering = useRef(false)
 
-  // Status slot that replaces the static-scene warning while a job runs.
   const [phase, setPhase] = useState<'idle' | 'complete' | 'error' | 'cancelled' | 'hidden'>(
     'idle'
   )
   const [phaseMessage, setPhaseMessage] = useState<PhaseMessage>({ text: '' })
   const completeTimerRef = useRef<number | null>(null)
 
-  const activeFrames = frames.filter((f) => !excluded.has(f.id))
-  const activePaths = activeFrames.map((f) => f.path)
+  const activePaths = useMemo(
+    () => frames.filter((f) => !excluded.has(f.id)).map((f) => f.path),
+    [frames, excluded]
+  )
 
-  // The selected frame drives the ROI preview.
   const selectedFrame = frames.find((f) => f.id === selectedId) ?? frames[0] ?? null
 
-  // Keep the selection valid as frames are added / removed.
   useEffect(() => {
     if (!frames.length) {
       setSelectedId(null)
@@ -161,27 +143,23 @@ export function App() {
     []
   )
 
-  // Per-frame kept/dropped status is driven by the finished result.
   const perFrame: Record<string, { used: boolean; zncc: number }> | null = result
     ? Object.fromEntries(
         result.alignment.per_frame.map((a) => [a.id, { used: a.used, zncc: a.zncc }])
       )
     : null
 
-  // ---- file selection ------------------------------------------------------
-  const addFiles = useCallback(async () => {
-    if (!window.desktop) {
-      toast(t('Native file dialog is only available in the desktop app.'), 'error')
-      return
-    }
-    const paths = await window.desktop.openRawFiles()
-    if (!paths.length) return
-    setLoadingFiles(true)
+  const importPaths = useCallback(async (paths: string[]) => {
+    if (processing.current || !paths.length) return
+    setPendingImports(++pendingImportsRef.current)
     try {
       const res = await api.addFiles(paths)
       setFrames((prev) => {
-        const seen = new Set(prev.map((f) => f.path))
-        return [...prev, ...res.frames.filter((f) => !seen.has(f.path))]
+        const byPath = new Map(prev.map((frame) => [frame.path, frame]))
+        for (const frame of res.frames) {
+          if (!byPath.has(frame.path)) byPath.set(frame.path, frame)
+        }
+        return [...byPath.values()]
       })
       setRejected((prev) => [...prev, ...res.rejected])
       if (res.rejected.length) {
@@ -190,12 +168,52 @@ export function App() {
     } catch (e) {
       toast(t('Failed to load files: {error}', { error: errorText(e) }), 'error')
     } finally {
-      setLoadingFiles(false)
+      setPendingImports(--pendingImportsRef.current)
     }
   }, [toast])
 
+  const addFiles = useCallback(async () => {
+    if (processing.current || pendingImportsRef.current) return
+    if (!desktop) {
+      toast(t('Native file dialog is only available in the desktop app.'), 'error')
+      return
+    }
+    try {
+      await importPaths(await openRawFiles(t('Select RAW burst'), t('RAW images')))
+    } catch (e) {
+      toast(t('Failed to load files: {error}', { error: errorText(e) }), 'error')
+    }
+  }, [desktop, importPaths, toast])
+
+  useEffect(() => {
+    if (!desktop) return
+    let active = true
+    void getCurrentWindow().isDecorated().then((decorated) => {
+      if (active) setFrameless(!decorated)
+    }).catch(console.error)
+    const subscription = getCurrentWebview().onDragDropEvent(({ payload }) => {
+      if (!active) return
+      if (payload.type === 'enter' && !processing.current) setDraggingFiles(true)
+      if (payload.type === 'leave' || payload.type === 'drop') setDraggingFiles(false)
+      if (payload.type === 'drop') void importPaths(payload.paths)
+    })
+    void subscription.catch(console.error)
+    return () => {
+      active = false
+      void subscription.then((unlisten) => unlisten(), () => {})
+    }
+  }, [desktop, importPaths])
+
+  useWindowShortcuts(desktop)
+
   const removeFile = useCallback((id: string) => {
     setFrames((prev) => prev.filter((f) => f.id !== id))
+    setExcluded((prev) => {
+      if (!prev.has(id)) return prev
+      const next = new Set(prev)
+      next.delete(id)
+      return next
+    })
   }, [])
 
   const toggleBlur = useCallback((id: string) => {
@@ -209,13 +227,15 @@ export function App() {
 
   const selectFrame = useCallback((id: string) => setSelectedId(id), [])
 
-  // ---- live analysis (debounced) ------------------------------------------
   useEffect(() => {
     if (!activePaths.length) {
       setAnalysis(null)
       return
     }
+    if (busy || loadingFiles) return
+    let active = true
     const handle = window.setTimeout(async () => {
+      if (processing.current || pendingImportsRef.current) return
       try {
         const res = await api.analyze({
           paths: activePaths,
@@ -223,18 +243,23 @@ export function App() {
           search_area: searchArea,
           sr_ratio: srRatio
         })
-        setAnalysis(res)
+        if (active && !processing.current) setAnalysis(res)
       } catch (e) {
-        toast(t('Analysis failed: {error}', { error: errorText(e) }), 'error')
+        if (active && !processing.current) {
+          toast(t('Analysis failed: {error}', { error: errorText(e) }), 'error')
+        }
       }
     }, 350)
-    return () => window.clearTimeout(handle)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [frames, excluded, targetRoi, searchArea, srRatio])
+    return () => {
+      active = false
+      window.clearTimeout(handle)
+    }
+  }, [activePaths, targetRoi, searchArea, srRatio, busy, loadingFiles, toast])
 
-  // ---- processing ----------------------------------------------------------
   const process = useCallback(async () => {
-    if (!activePaths.length) return
+    if (processing.current || pendingImportsRef.current || !activePaths.length) return
+    processing.current = true
+    setDraggingFiles(false)
     if (completeTimerRef.current) {
       window.clearTimeout(completeTimerRef.current)
       completeTimerRef.current = null
@@ -242,6 +267,7 @@ export function App() {
     setPhase('idle')
     setPhaseMessage({ text: '' })
     setBusy(true)
+    pendingRender.current = null
     setResult(null)
     setProgress(0)
     setProgressMessage('Starting…')
@@ -257,13 +283,35 @@ export function App() {
         robust_fusion: ghostMode === 'auto' ? null : ghostMode === 'on'
       })
       setLastJobId(job_id)
+      let cancelSent = false
+      let cancelFailed = false
+      let statusFailed = false
       for (;;) {
-        if (cancelRef.current) {
-          await api.cancel(job_id)
+        if (cancelRef.current && !cancelSent) {
+          try {
+            cancelSent = (await api.cancel(job_id)).cancelled
+          } catch (e) {
+            if (!cancelFailed) {
+              toast(t('Could not cancel processing: {error}', { error: errorText(e) }), 'error')
+            }
+            cancelFailed = true
+          }
         }
-        const st: JobStatus = await api.jobStatus(job_id)
+        let st: JobStatus
+        try {
+          st = await api.jobStatus(job_id)
+          statusFailed = false
+        } catch (e) {
+          if (errorMessage(e) === 'Unknown job') throw e
+          if (!statusFailed) {
+            toast(t('Could not check processing status: {error}', { error: errorText(e) }), 'error')
+          }
+          statusFailed = true
+          await new Promise((r) => window.setTimeout(r, 400))
+          continue
+        }
         setProgress(st.progress)
-        setProgressMessage(st.message)
+        setProgressMessage(cancelRef.current ? 'Cancelling…' : st.message)
         if (st.state === 'done') {
           const payload = await api.result(job_id)
           setResult(payload)
@@ -278,8 +326,6 @@ export function App() {
           break
         }
         if (st.state === 'error') {
-          // The backend classifies an HR-size refusal as error_kind='memory':
-          // surface it as a fixable out-of-memory, not as a crash.
           const memory = st.error_kind === 'memory'
           const detail = st.error ?? 'Processing failed'
           setProgressMessage(memory ? 'Not enough memory.' : 'Error.')
@@ -308,8 +354,9 @@ export function App() {
       toast(t('Processing error: {error}', { error: errorText(e) }), 'error')
       setProgressMessage('Error.')
       setPhase('error')
-      setPhaseMessage({ text: 'Processing failed: {error}', error: (e as Error).message })
+      setPhaseMessage({ text: 'Processing failed: {error}', error: errorMessage(e) })
     } finally {
+      processing.current = false
       setBusy(false)
     }
   }, [activePaths, targetRoi, srRatio, excluded, gpuMode, ghostMode, toast])
@@ -319,59 +366,66 @@ export function App() {
     setProgressMessage('Cancelling…')
   }, [])
 
-  // ---- live view transform -------------------------------------------------
   const onViewTransformChange = useCallback(
     async (vt: ViewTransform) => {
+      if (processing.current || !result || !lastJobId) return
       setViewTransform(vt)
-      if (!result || !lastJobId) return
+      pendingRender.current = { jobId: lastJobId, transform: vt }
+      if (rendering.current) return
+      rendering.current = true
       try {
-        const rendered = await api.render(lastJobId, vt)
-        setResult((prev) =>
-          prev
-            ? {
-                ...prev,
-                images: {
-                  ...prev.images,
-                  fused: rendered.fused,
-                  before: rendered.before,
-                  width: rendered.width,
-                  height: rendered.height
-                }
-              }
-            : prev
-        )
-      } catch (e) {
-        toast(t('Render failed: {error}', { error: errorText(e) }), 'error')
+        while (pendingRender.current) {
+          const request: { jobId: string; transform: ViewTransform } = pendingRender.current
+          try {
+            const rendered = await api.render(request.jobId, request.transform)
+            if (pendingRender.current === request) {
+              setResult((prev) => prev && { ...prev, images: rendered })
+            }
+          } catch (e) {
+            if (pendingRender.current === request) {
+              toast(t('Render failed: {error}', { error: errorText(e) }), 'error')
+            }
+          }
+          if (pendingRender.current === request) pendingRender.current = null
+        }
+      } finally {
+        rendering.current = false
       }
     },
     [result, lastJobId, toast]
   )
 
-  // ---- export --------------------------------------------------------------
   const doExport = useCallback(
     async (kind: 'master' | 'baked') => {
       if (!result || !lastJobId) return
-      if (!window.desktop) {
+      if (!desktop) {
         toast(t('Export is only available in the desktop app.'), 'error')
         return
       }
       const suggested = kind === 'master' ? 'sr_master.tiff' : 'sr_baked.tiff'
-      const output = await window.desktop.saveFile(suggested)
-      if (!output) return
+      let output: string
       try {
+        const selected = await saveTiff(suggested)
+        if (!selected) return
+        output = selected
         await api.export({
           job_id: lastJobId,
           kind,
           output_path: output,
           view_transform: kind === 'baked' ? viewTransform : undefined
         })
-        toast(t('Saved to {path}', { path: output }), 'ok')
-        await window.desktop.showItemInFolder(output)
       } catch (e) {
         toast(t('Export failed: {error}', { error: errorText(e) }), 'error')
+        return
+      }
+      toast(t('Saved to {path}', { path: output }), 'ok')
+      try {
+        await revealExport(output)
+      } catch (e) {
+        toast(t('Could not reveal the saved file: {error}', { error: errorText(e) }), 'error')
       }
     },
-    [result, lastJobId, viewTransform, toast]
+    [desktop, result, lastJobId, viewTransform, toast]
   )
 
   const health = useHealth()
@@ -383,7 +437,7 @@ export function App() {
 
   return (
     <div className="app-shell">
-      <header className="app-header">
+      <header className="app-header" data-tauri-drag-region={frameless ? 'deep' : undefined}>
         <div className="brand">
           <img className="brand-mark" src={appIcon} alt="" />
           <div className="brand-text">
@@ -397,7 +451,11 @@ export function App() {
         <GpuModeControl mode={gpuMode} onChange={setGpuMode} capabilities={capabilities} />
         <GhostModeControl mode={ghostMode} onChange={setGhostMode} />
         <span className="app-header__sep" aria-hidden="true" />
-        <span className={`engine-status engine-status--${health}`} title={healthText}>
+        <span
+          className={`engine-status engine-status--${health}`}
+          title={healthText}
+          data-tauri-drag-region="false"
+        >
           <span>{healthText}</span>
         </span>
         <Segmented
@@ -406,16 +464,30 @@ export function App() {
           active={lang}
           onChange={setLang}
         />
-        <IconButton title={t('About raw-sr')} onClick={() => void window.desktop?.showAbout()}>
+        <IconButton
+          title={t('About raw-sr')}
+          onClick={() => {
+            if (!desktop) return
+            void showAbout(t).catch((e) => {
+              toast(t('Could not open the About dialog: {error}', { error: errorText(e) }), 'error')
+            })
+          }}
+        >
           ⓘ
         </IconButton>
-        <Button variant="primary" onClick={addFiles} disabled={loadingFiles}>
+        <Button variant="primary" onClick={addFiles} disabled={busy || loadingFiles}>
           {t('Add RAW Files…')}
         </Button>
-        <WindowControls />
+        {frameless && <WindowControls />}
       </header>
 
       <MenuEntryPrompt />
+
+      {draggingFiles && (
+        <div className="file-drop" role="status">
+          <span>{t('Drop RAW files to add them')}</span>
+        </div>
+      )}
 
       {busy || phase !== 'hidden' ? (
         <div className="warning-slot" style={{ margin: '8px 20px 0' }}>
@@ -475,6 +547,7 @@ export function App() {
             frames={frames}
             rejected={rejected}
             loading={loadingFiles}
+            busy={busy}
             excluded={excluded}
             selectedId={selectedId}
             perFrame={perFrame}
@@ -491,7 +564,7 @@ export function App() {
             busy={busy}
             progress={progress}
             progressMessage={progressMessage}
-            canProcess={activePaths.length > 0 && !busy}
+            canProcess={activePaths.length > 0 && !busy && !loadingFiles}
             onProcess={process}
             onCancel={cancel}
           />
@@ -525,12 +598,6 @@ export function App() {
   )
 }
 
-/**
- * Small Auto/On/Off segmented control for brand-agnostic GPU (OpenCL)
- * acceleration. Maps to `use_opencl` on the process request; the ✓/— hint
- * reflects GET /api/capabilities. Uses the Button primitive + theme tokens so
- * it matches the design system without touching frozen feature prop interfaces.
- */
 function GpuModeControl({
   mode,
   onChange,
@@ -542,30 +609,27 @@ function GpuModeControl({
 }) {
   const hint = (() => {
     const parts: string[] = []
-    if (capabilities?.device) parts.push(t('OpenCL device: {device}.', { device: capabilities.device }))
+    if (capabilities?.device) parts.push(t('GPU adapter: {device}.', { device: capabilities.device }))
     parts.push(
       t(
-        'Brand-agnostic GPU acceleration (OpenCL): the alignment warps and the fusion deposition run on the GPU when they measure faster; Auto decides per run.'
+        'GPU acceleration: Auto lets the engine choose; On requests the GPU; Off uses the CPU.'
       )
     )
-    // When the engine is on the CPU, name the exact reason and the interpreter
-    // that produced it — this is the "works for me, not for you" breadcrumb.
     if (capabilities?.engineDecision === 'cpu') {
       const why = capabilities.engineReason ? ` — ${tMessage(capabilities.engineReason)}` : ''
       parts.push(`${t('Engine: CPU')}${why}.`)
-      if (capabilities.pythonExecutable) parts.push(`Python: ${capabilities.pythonExecutable}.`)
     } else if (capabilities?.engineDecision === 'gpu' && capabilities.engineReason) {
       parts.push(`${t('Engine: GPU')} — ${tMessage(capabilities.engineReason)}.`)
     }
     return parts.join(' ')
   })()
   return (
-    <div className="header-control" title={hint}>
+    <div className="header-control" title={hint} data-tauri-drag-region="false">
       <span className="header-control__label">
-        GPU{capabilities ? (capabilities.opencl ? ' ✓' : ' —') : ''}
+        GPU{capabilities ? (capabilities.gpu ? ' ✓' : ' —') : ''}
       </span>
       <Segmented
-        label={t('GPU (OpenCL) mode')}
+        label={t('GPU mode')}
         options={GPU_MODES.map((m) => ({ id: m, label: t(MODE_LABEL[m]) }))}
         active={mode}
         onChange={onChange}
@@ -574,13 +638,6 @@ function GpuModeControl({
   )
 }
 
-/**
- * Small Auto/On/Off segmented control for ghost suppression (robust Tukey
- * fusion). Maps to `robust_fusion` on the process request:
- * auto → null (core detects a moving subject / parallax), on → true (always
- * robust weights), off → false (plain fusion). The tooltip explains the
- * trade-off; matches the GPU control's style.
- */
 function GhostModeControl({
   mode,
   onChange
@@ -592,7 +649,7 @@ function GhostModeControl({
     'Ghost suppression (robust fusion): across-frame Tukey weights down-weight pixels that disagree with the burst, removing ghost trails from a moving subject or parallax. Auto = only suppress when a moving subject is detected; On = always robust weights; Off = plain fusion. Robust weights can cost some fine detail on a still scene, so Auto stays honest.'
   )
   return (
-    <div className="header-control" title={hint}>
+    <div className="header-control" title={hint} data-tauri-drag-region="false">
       <span className="header-control__label">{t('Ghost suppression')}</span>
       <Segmented
         label={t('Ghost suppression mode')}
@@ -606,7 +663,6 @@ function GhostModeControl({
 
 const MODE_LABEL = { auto: 'Auto', on: 'On', off: 'Off' } as const
 
-/** Compact one-of-N switch used in the header. */
 function Segmented<T extends string>({
   label,
   options,
@@ -635,23 +691,67 @@ function Segmented<T extends string>({
   )
 }
 
-/** Minimize / maximize / close, drawn here because the window has no system frame. */
-function WindowControls() {
-  const desktop = window.desktop
-  const [maximized, setMaximized] = useState(false)
-
+function useWindowShortcuts(desktop: boolean) {
   useEffect(() => {
-    if (!desktop?.customFrame) return
-    void desktop.isMaximized().then(setMaximized)
-    return desktop.onMaximizedChange(setMaximized)
+    if (!desktop) return
+    const appWindow = getCurrentWindow()
+    const webview = getCurrentWebview()
+    const mac = /^Mac/.test(navigator.platform)
+    let zoom = 0
+    const shortcut = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase()
+      if (key === 'f11') {
+        event.preventDefault()
+        if (!event.repeat) {
+          void appWindow.isFullscreen().then((full) => appWindow.setFullscreen(!full)).catch(console.error)
+        }
+        return
+      }
+      const primaryModifier = mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey
+      if (!primaryModifier || event.altKey) return
+      if (key === 'q' && !mac) {
+        event.preventDefault()
+        if (!event.repeat) void appWindow.close().catch(console.error)
+        return
+      }
+      if (!['+', '=', '-', '0'].includes(key)) return
+      event.preventDefault()
+      zoom = key === '0' ? 0 : Math.min(4, Math.max(-3, zoom + (key === '-' ? -0.5 : 0.5)))
+      void webview.setZoom(1.2 ** zoom).catch(console.error)
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
   }, [desktop])
+}
+
+function WindowControls() {
+  const [maximized, setMaximized] = useState(false)
+  const [appWindow] = useState(getCurrentWindow)
 
   useEffect(() => {
-    if (!desktop?.customFrame) return
-    document.body.classList.toggle('has-window-edge', !maximized)
-  }, [desktop, maximized])
+    let active = true
+    const update = async () => {
+      const expanded = (await appWindow.isFullscreen()) || (await appWindow.isMaximized())
+      if (active) setMaximized(expanded)
+    }
+    const refresh = () => void update().catch(console.error)
+    const subscription = appWindow.onResized(refresh)
+    void subscription.then(refresh, console.error)
+    return () => {
+      active = false
+      void subscription.then((unlisten) => unlisten(), () => {})
+    }
+  }, [appWindow])
 
-  if (!desktop?.customFrame) return null
+  useEffect(() => {
+    document.body.classList.toggle('has-window-edge', !maximized)
+    return () => document.body.classList.remove('has-window-edge')
+  }, [maximized])
+
+  const toggleMaximized = async () => {
+    if (await appWindow.isFullscreen()) await appWindow.setFullscreen(false)
+    else await appWindow.toggleMaximize()
+  }
   const maximizeLabel = t(maximized ? 'Restore' : 'Maximize')
   return (
     <div className="window-controls">
@@ -659,7 +759,7 @@ function WindowControls() {
         type="button"
         title={t('Minimize')}
         aria-label={t('Minimize')}
-        onClick={() => void desktop.windowAction('minimize')}
+        onClick={() => void appWindow.minimize().catch(console.error)}
       >
         <svg viewBox="0 0 12 12" aria-hidden="true">
           <path d="M2 6.5h8" />
@@ -669,7 +769,7 @@ function WindowControls() {
         type="button"
         title={maximizeLabel}
         aria-label={maximizeLabel}
-        onClick={() => void desktop.windowAction('toggle-maximize')}
+        onClick={() => void toggleMaximized().catch(console.error)}
       >
         <svg viewBox="0 0 12 12" aria-hidden="true">
           {maximized ? (
@@ -684,7 +784,7 @@ function WindowControls() {
         className="window-controls__close"
         title={t('Close')}
         aria-label={t('Close')}
-        onClick={() => void desktop.windowAction('close')}
+        onClick={() => void appWindow.close().catch(console.error)}
       >
         <svg viewBox="0 0 12 12" aria-hidden="true">
           <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
@@ -696,10 +796,6 @@ function WindowControls() {
 
 const MENU_PROMPT_STORAGE_KEY = 'rawsr.menuPromptDismissed'
 
-/**
- * An AppImage is a single file the desktop knows nothing about, so it has no
- * menu entry and no icon until something installs them. Offer that once.
- */
 function MenuEntryPrompt() {
   const { toast } = useToast()
   const [visible, setVisible] = useState(false)
@@ -710,12 +806,11 @@ function MenuEntryPrompt() {
     try {
       dismissed = window.localStorage.getItem(MENU_PROMPT_STORAGE_KEY) === '1'
     } catch {
-      /* storage unavailable */
     }
-    if (!dismissed) {
-      void window.desktop?.menuEntryMissing().then((missing) => {
+    if (!dismissed && isTauri()) {
+      void menuEntryMissing().then((missing) => {
         if (alive) setVisible(missing)
-      })
+      }).catch(console.error)
     }
     return () => {
       alive = false
@@ -729,16 +824,15 @@ function MenuEntryPrompt() {
     try {
       window.localStorage.setItem(MENU_PROMPT_STORAGE_KEY, '1')
     } catch {
-      /* storage unavailable */
     }
   }
   const install = async () => {
     try {
-      await window.desktop?.installMenuEntry()
+      await installMenuEntry()
       setVisible(false)
       toast(t('raw-sr was added to the application menu.'), 'ok')
     } catch (e) {
-      toast(t('Could not add the menu entry: {error}', { error: (e as Error).message }), 'error')
+      toast(t('Could not add the menu entry: {error}', { error: errorText(e) }), 'error')
     }
   }
   return (
@@ -754,7 +848,6 @@ function MenuEntryPrompt() {
   )
 }
 
-/** Hardware capabilities from GET /api/capabilities; null until/unless available. */
 function useCapabilities(): Capabilities | null {
   const [caps, setCaps] = useState<Capabilities | null>(null)
   useEffect(() => {
@@ -762,42 +855,48 @@ function useCapabilities(): Capabilities | null {
     ;(async () => {
       try {
         const body = (await api.capabilities()) as {
+          wgpu?: unknown
+          wgpu_device?: unknown
           opencl?: unknown
-          cpu_count?: unknown
           opencl_device?: unknown
           engine_status?: unknown
         }
         const engine = (body.engine_status ?? {}) as {
           gate_decision?: unknown
           gate_reason?: unknown
-          python_executable?: unknown
-          pyopencl?: unknown
+          gpu_device?: unknown
         }
+        const engineDecision =
+          engine.gate_decision === 'gpu' || engine.gate_decision === 'cpu'
+            ? engine.gate_decision
+            : null
+        const gpu =
+          engineDecision !== null
+            ? engineDecision === 'gpu' && body.wgpu !== false
+            : typeof body.wgpu === 'boolean'
+              ? body.wgpu
+              : body.opencl === true
+        const pickDevice = (...values: unknown[]) => {
+          for (const value of values) {
+            if (typeof value === 'string' && value) return value
+          }
+          return null
+        }
+        const device = gpu
+          ? pickDevice(engine.gpu_device, body.wgpu_device, body.opencl_device)
+          : null
         if (alive) {
           setCaps({
-            opencl: body.opencl === true,
-            cpuCount: typeof body.cpu_count === 'number' ? body.cpu_count : 0,
-            device:
-              typeof body.opencl_device === 'string' && body.opencl_device
-                ? body.opencl_device
-                : null,
-            engineDecision:
-              engine.gate_decision === 'gpu' || engine.gate_decision === 'cpu'
-                ? engine.gate_decision
-                : null,
+            gpu,
+            device,
+            engineDecision,
             engineReason:
               typeof engine.gate_reason === 'string' && engine.gate_reason
                 ? engine.gate_reason
-                : null,
-            pythonExecutable:
-              typeof engine.python_executable === 'string' && engine.python_executable
-                ? engine.python_executable
-                : null,
-            pyopencl: typeof engine.pyopencl === 'boolean' ? engine.pyopencl : null
+                : null
           })
         }
       } catch {
-        /* endpoint unavailable (older backend) — hint stays hidden */
       }
     })()
     return () => {
@@ -813,8 +912,8 @@ function useHealth(): 'ok' | 'down' | 'connecting' {
     let alive = true
     const check = async () => {
       try {
-        await api.health()
-        if (alive) setState('ok')
+        const health = await api.health()
+        if (alive) setState(health.status === 'ok' ? 'ok' : 'down')
       } catch {
         if (alive) setState('down')
       }

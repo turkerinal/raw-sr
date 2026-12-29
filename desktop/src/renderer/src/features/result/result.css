@@ -1,6 +1,3 @@
-/* Result feature — additions only; tokens, layout and
-   .metrics-grid/.canvas-wrap classes live in styles/global.css, and the shared
-   ui/ZoomPanView supplies its own .zp* styles. */
 
 .result__notice {
   display: flex;
@@ -18,13 +15,11 @@
   gap: 10px;
 }
 
-/* One-line plain reading of the headline metric, directly under the grid. */
 .result__metric-note {
   margin: 0;
   line-height: 1.5;
 }
 
-/* Advanced diagnostics (stack-relative numbers, fusion weights). */
 .result__advanced {
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -52,7 +47,6 @@
   color: var(--muted);
 }
 
-/* ---------- Comparison: two independent panes ---------- */
 .result__compare {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -72,7 +66,6 @@
   color: var(--text);
 }
 
-/* Compact viewport so two panes sit comfortably side by side. */
 .result__compare .zp__viewport {
   height: clamp(220px, 34vh, 460px);
 }
@@ -83,12 +76,10 @@
   }
 }
 
-/* ---------- Quality map (bottom section) ---------- */
 .result__quality {
   gap: 10px;
 }
 
-/* ---------- AlignmentView ---------- */
 .align__summary {
   display: flex;
   align-items: center;

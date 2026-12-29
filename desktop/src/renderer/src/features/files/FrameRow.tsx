@@ -1,12 +1,3 @@
-/**
- * Single frame row: file name, optional resolution, compact blur/skip markers,
- * the include/skip override and remove controls, and — once a result exists —
- * the kept/dropped status with its ZNCC under the name. Names only, no images.
- *
- * The row itself is clickable and opens the frame in the ROI panel via
- * `onSelect`; the skip/remove controls swallow the click so acting on them does
- * not also change the selection. Presentational only — state comes from props.
- */
 import type { KeyboardEvent, MouseEvent } from 'react'
 import type { FrameInfo } from '../../api/types'
 import { Button, IconButton } from '../../ui'
@@ -14,15 +5,11 @@ import { t } from '../../i18n'
 
 export interface FrameRowProps {
   frame: FrameInfo
-  /** True when the user has skipped this frame (id present in `excluded`). */
   excluded: boolean
-  /** True when this frame is the one shown in the ROI panel. */
   selected: boolean
-  /** Per-frame result once processing finished; null/undefined before that. */
   result?: { used: boolean; zncc: number } | null
   onRemove: (id: string) => void
   onToggleBlur: (id: string) => void
-  /** Open this frame in the ROI panel. */
   onSelect?: (id: string) => void
 }
 

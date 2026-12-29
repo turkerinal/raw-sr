@@ -1,30 +1,3 @@
-/**
- * ROI panel: zoomable/pannable preview with a drag-drawn, resizable Target ROI
- * and an auto-derived, resizable Search Area, numeric readouts, a motion-aware
- * "reset" (largest fully-covered crop), and live "N/total frames usable"
- * feedback. SPEC §10.
- *
- * Top-level mode is a two-way segmented control — **Target** and **Pan**:
- *   • Pan (default) — drag pans the view; drawing is OFF until the user picks
- *     Target, so a press can never accidentally start a ROI.
- *   • Target — a press that is not on a resize handle starts a FRESH target
- *     draw. The interior of a rect is never a move target, so a full-frame ROI
- *     (e.g. right after "Reset to full frame") can still be replaced by
- *     dragging anywhere.
- * Resize handles are live in BOTH modes, for BOTH the target and the search
- * rect (8 each, corner > edge), so an edge can always be grabbed to correct
- * either region. When two handles compete at the pointer (target edge inside
- * the grab tolerance of the search edge), the one CLOSEST to the pointer in
- * screen space wins — see `handleAt` — and hover/press share that one rule, so
- * the cursor always previews what a press will grab. Middle-mouse / Space pan
- * in every mode.
- *
- * Zoom/pan lives here (not in ui/ZoomPanView) because the editable overlays
- * must transform together with the preview image so the pointer→source mapping
- * stays exact. The transform is `translate(offset) scale(zoom)` with
- * `transform-origin: 0 0`; the image and the overlay share one transformed
- * container.
- */
 import {
   useCallback,
   useEffect,
@@ -61,7 +34,6 @@ export interface ROIPanelProps {
   totalFrames: number
 }
 
-/** Top-level tool: draw/resize the target, or just pan the view. */
 type PanelMode = 'target' | 'pan'
 
 const MODE_TABS: Array<{ id: PanelMode; label: string }> = [
@@ -77,7 +49,6 @@ const MODE_HINT: Record<PanelMode, string> = {
 const MIN_ZOOM = 1
 const MAX_ZOOM = 12
 const ZOOM_STEP = 1.25
-/** Handle hit radius + visual size in screen pixels (constant across zoom). */
 const HANDLE_PX = 9
 
 const HANDLE_CURSOR: Record<RoiHandle, string> = {
@@ -91,7 +62,6 @@ const HANDLE_CURSOR: Record<RoiHandle, string> = {
   w: 'ew-resize'
 }
 
-/** Untranslated note, so it follows a language switch. */
 interface CropNote {
   text: string
   vars: Record<string, string | number>
@@ -102,16 +72,6 @@ interface Point {
   y: number
 }
 
-/**
- * The stage's CONTENT box in client coordinates.
- *
- * The image and the overlay rects are laid out inside the stage's border
- * (`clientLeft`/`clientTop` wide) via `.roi-content { inset: 0 }`, so the
- * pointer→source mapping and the pan/zoom clamping must be expressed relative
- * to the content box, not the border box returned by `getBoundingClientRect()`.
- * Mixing the two lags drawn rects from the cursor by the border width (which
- * the zoom then amplifies).
- */
 interface StageBox {
   left: number
   top: number
@@ -155,10 +115,7 @@ export function ROIPanel({
   const badgeTone =
     totalFrames === 0 ? 'neutral' : usableFrames === 0 ? 'bad' : usableFrames < totalFrames ? 'warn' : 'ok'
 
-  /* ---------------- mode / zoom / pan state ---------------- */
-  /** Drawing is OFF by default: the user must pick Target explicitly. */
   const [mode, setMode] = useState<PanelMode>('pan')
-  /** The rect that reads as "being edited" for the active highlight. */
   const [activeRect, setActiveRect] = useState<RoiRectId>('target')
   const [zoom, setZoom] = useState(1)
   const [offset, setOffset] = useState<Point>({ x: 0, y: 0 })
@@ -172,8 +129,6 @@ export function ROIPanel({
   zoomRef.current = zoom
   offsetRef.current = offset
 
-  // Mirrored so handleAt (a stable callback) can break handle-proximity ties
-  // with the *current* active rect without re-subscribing on every change.
   const activeRectRef = useRef(activeRect)
   activeRectRef.current = activeRect
 
@@ -181,13 +136,11 @@ export function ROIPanel({
   const spaceRef = useRef(false)
   spaceRef.current = spaceHeld
 
-  /** Pick the top-level mode; entering Target makes the target the active rect. */
   const chooseMode = useCallback((next: PanelMode) => {
     setMode(next)
     if (next === 'target') setActiveRect('target')
   }, [])
 
-  /** Commit zoom + offset together and keep the refs immediately in sync. */
   const setView = useCallback((z: number, o: Point) => {
     zoomRef.current = z
     offsetRef.current = o
@@ -195,7 +148,6 @@ export function ROIPanel({
     setOffset(o)
   }, [])
 
-  /** Keep the scaled content covering the viewport; 1× pins offset to 0,0. */
   const clampOffset = useCallback((o: Point, z: number): Point => {
     const el = stageRef.current
     if (!el) return o
@@ -206,12 +158,6 @@ export function ROIPanel({
     return { x: clamp(o.x, minX, 0), y: clamp(o.y, minY, 0) }
   }, [])
 
-  /**
-   * Zoom so the point `(sx, sy)` (stage-relative CSS px) stays under the
-   * cursor. With `transform-origin: 0 0` and `scale(z)` the content point under
-   * a stage point `s` is `c = (s - offset) / z`; keeping `c` fixed gives
-   * `offset' = s - (z'/z) · (s - offset)`.
-   */
   const zoomAt = useCallback(
     (targetZoom: number, sx: number, sy: number) => {
       const z = zoomRef.current
@@ -227,7 +173,6 @@ export function ROIPanel({
 
   const resetView = useCallback(() => setView(MIN_ZOOM, { x: 0, y: 0 }), [setView])
 
-  /** Ctrl+wheel (or ⌘+wheel) zooms toward the cursor; plain wheel scrolls. */
   useEffect(() => {
     const el = stageRef.current
     if (!el) return
@@ -242,12 +187,10 @@ export function ROIPanel({
     return () => el.removeEventListener('wheel', onWheel)
   }, [zoomAt, preview, hasSensor])
 
-  // A new frame resets the view to fit.
   useEffect(() => {
     setView(MIN_ZOOM, { x: 0, y: 0 })
   }, [preview, width, height, setView])
 
-  // Space temporarily enables panning (ignored while typing in a field).
   useEffect(() => {
     const isField = (t: EventTarget | null) => {
       const el = t as HTMLElement | null
@@ -271,7 +214,6 @@ export function ROIPanel({
     }
   }, [])
 
-  /** Map a client point to source pixels, inverting the zoom/pan transform. */
   const toSource = useCallback(
     (clientX: number, clientY: number): [number, number] => {
       const el = stageRef.current
@@ -282,7 +224,6 @@ export function ROIPanel({
       const sy = clientY - box.top
       const z = zoomRef.current
       const o = offsetRef.current
-      // Stage point -> content point -> source pixel.
       const cx = (sx - o.x) / z
       const cy = (sy - o.y) / z
       return [(cx / box.width) * width, (cy / box.height) * height]
@@ -290,11 +231,6 @@ export function ROIPanel({
     [hasSensor, width, height]
   )
 
-  /**
-   * Source px -> screen px scale of the current view (0 when not measurable).
-   * The stage keeps the sensor aspect ratio and the zoom is uniform, so one
-   * factor covers both axes.
-   */
   const screenScale = useCallback((): number => {
     const el = stageRef.current
     if (!el || !hasSensor) return 0
@@ -302,29 +238,15 @@ export function ROIPanel({
     return (box.width / width) * zoomRef.current
   }, [hasSensor, width])
 
-  /** Handle grab tolerance converted from screen px to source px at this zoom. */
   const handleTol = useCallback((): number => {
     const scale = screenScale()
     if (!(scale > 0)) return 0
     return HANDLE_PX / scale
   }, [screenScale])
 
-  /**
-   * Hit-test the resize handles of both rects. `hitRect` already prioritises
-   * corners over edges *within* one rect. Between the two rects a fixed
-   * target-first order is wrong: right after a draw the auto search area wraps
-   * the target with a margin that can be a few screen px at 1x zoom — well
-   * inside the 9 px grab tolerance — so dragging the visible search edge would
-   * silently grab the target handle underneath. When BOTH rects have a handle
-   * hit at the pointer, the handle whose CENTER is closest to the pointer in
-   * SCREEN space wins; an exact tie goes to `activeRect` (the rect most
-   * recently interacted with). A hit in only one rect behaves as before.
-   */
   const handleAt = useCallback(
     (x: number, y: number, tol: number): { rect: RoiRectId; handle: RoiHandle } | null => {
       const scale = screenScale()
-      // Compare distances in screen px (content-relative): "closest" must mean
-      // closest on the display, matching where the user aims.
       const px = x * scale
       const py = y * scale
       const hits: Array<{ rect: RoiRectId; handle: RoiHandle; dist: number; active: boolean }> = []
@@ -366,7 +288,6 @@ export function ROIPanel({
 
     el.setPointerCapture(e.pointerId)
 
-    // Middle-drag or Space always pans, in every mode.
     if (middle || spaceRef.current) {
       e.preventDefault()
       beginPan(e)
@@ -377,7 +298,6 @@ export function ROIPanel({
     const [x, y] = toSource(e.clientX, e.clientY)
     const tol = handleTol()
 
-    // Handles are live in BOTH modes, for BOTH rects (corner > edge).
     const hit = handleAt(x, y, tol)
     if (hit) {
       e.preventDefault()
@@ -386,9 +306,6 @@ export function ROIPanel({
       return
     }
 
-    // No handle. Pan mode pans; Target mode starts a FRESH target draw. The
-    // plain interior is never a move target, so a full-frame ROI cannot block
-    // drawing a new, smaller target.
     e.preventDefault()
     if (mode === 'pan') {
       beginPan(e)
@@ -412,9 +329,6 @@ export function ROIPanel({
     if (!hasSensor) return
     const [x, y] = toSource(e.clientX, e.clientY)
     const tol = handleTol()
-    // Handles win the cursor in both modes; otherwise the mode's own cursor.
-    // Same handleAt (incl. the both-rects proximity rule) that onPointerDown
-    // uses, so the cursor previews exactly the handle a press would grab.
     const hit = handleAt(x, y, tol)
     if (hit) setHoverCursor(HANDLE_CURSOR[hit.handle])
     else setHoverCursor(mode === 'pan' ? 'grab' : 'crosshair')
@@ -440,8 +354,6 @@ export function ROIPanel({
 
   const resetToBest = () => {
     editor.resetToBest()
-    // After a reset the ROI covers (at least most of) the frame; drop into
-    // Target so the user can immediately drag anywhere to draw a new target.
     chooseMode('target')
     const crop = bestCoverageRect(width, height, motion)
     if (!crop) {
@@ -534,7 +446,6 @@ export function ROIPanel({
               style={
                 {
                   transform: `translate(${offset.x}px, ${offset.y}px) scale(${zoom})`,
-                  // Keep handles a constant on-screen size while the content zooms.
                   '--roi-handle-scale': String(1 / zoom)
                 } as CSSProperties
               }

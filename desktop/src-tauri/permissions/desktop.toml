@@ -1,0 +1,20 @@
+[[permission]]
+identifier = "allow-desktop-commands"
+description = "Allows processing and AppImage menu commands from the main window."
+commands.allow = [
+  "health",
+  "capabilities",
+  "add_files",
+  "analyze",
+  "process",
+  "job_status",
+  "cancel",
+  "result",
+  "render",
+  "choose_tiff",
+  "export",
+  "reveal_export",
+  "quality",
+  "menu_entry_missing",
+  "install_menu_entry",
+]

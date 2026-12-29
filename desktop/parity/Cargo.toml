@@ -1,0 +1,25 @@
+[package]
+name = "raw-sr-parity"
+version = "0.5.0-beta.1"
+license = "Apache-2.0"
+edition = "2024"
+rust-version = "1.89"
+publish = false
+autotests = false
+
+[features]
+gpu = ["raw-sr-engine/gpu"]
+
+[[test]]
+name = "parity"
+path = "tests/parity.rs"
+
+[dev-dependencies]
+nalgebra = { version = "0.33", default-features = false, features = ["std"] }
+ndarray = "0.16"
+ndarray-npy = "0.9"
+png = "0.17"
+raw-sr-engine = { path = "../engine", default-features = false }
+serde_json = "1"
+tempfile = "3"
+tiff = { version = "0.10", default-features = false }

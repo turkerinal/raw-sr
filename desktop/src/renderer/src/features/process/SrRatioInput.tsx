@@ -1,10 +1,3 @@
-/**
- * Free-form super-resolution ratio control.
- *
- * The user can type ANY value (e.g. 1.7, 3.3) — the field is not restricted to
- * slider steps — while a slider stays in sync for coarse adjustment. Values are
- * clamped to a sane minimum of 1×. SPEC §10.
- */
 import { useEffect, useState } from 'react'
 import { Slider } from '../../ui'
 import { t } from '../../i18n'
@@ -17,7 +10,6 @@ export interface SrRatioInputProps {
 
 const MIN_RATIO = 1
 const SLIDER_STEP = 0.1
-/** Slider grows past this when the user types a larger free-form value. */
 const SLIDER_BASE_MAX = 5
 
 export function clampRatio(v: number): number {
@@ -29,7 +21,6 @@ function round2(v: number): number {
   return Math.round(v * 100) / 100
 }
 
-/** "N×" display — trims trailing zeros (2 -> "2×", 1.7 -> "1.7×"). */
 export function formatRatio(v: number): string {
   if (!Number.isFinite(v)) return '—'
   return `${round2(v)}×`
@@ -39,8 +30,6 @@ export function SrRatioInput({ value, onChange, disabled }: SrRatioInputProps) {
   const [draft, setDraft] = useState<string>(() => String(round2(clampRatio(value))))
   const [focused, setFocused] = useState(false)
 
-  // Keep the text field in sync with external changes (slider, reset, …) while
-  // the user is not actively editing it.
   useEffect(() => {
     if (!focused) setDraft(String(round2(clampRatio(value))))
   }, [value, focused])
@@ -48,8 +37,6 @@ export function SrRatioInput({ value, onChange, disabled }: SrRatioInputProps) {
   const handleText = (raw: string) => {
     setDraft(raw)
     const parsed = Number(raw)
-    // Only commit parseable, non-empty input; partial states like "1." are kept
-    // in the draft so typing stays smooth.
     if (raw.trim() !== '' && Number.isFinite(parsed)) {
       onChange(clampRatio(parsed))
     }

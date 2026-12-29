@@ -1,15 +1,3 @@
-/**
- * AlignmentView — replaces the removed confidence layers (SPEC §10).
- *
- * Answers "did the frames align, and how well?":
- *   • prominent overall `score` + `level` badge + `message` verdict
- *   • `mean_zncc` / `min_zncc`
- *   • a per-frame list with ZNCC bars, residual (px) and shift, styling kept vs
- *     dropped frames
- *
- * The per-pixel alignment-quality heatmap moved to its own "Quality map"
- * section at the bottom of the result panel (ResultPanel).
- */
 import type { Alignment } from '../../api/types'
 import { Badge } from '../../ui'
 import { t, tMessage } from '../../i18n'
@@ -24,7 +12,6 @@ const TONE: Record<Alignment['level'], 'ok' | 'warn' | 'bad'> = {
   bad: 'bad'
 }
 
-/** Badge text of an alignment level (OK / WARN / BAD). */
 export function levelLabel(level: Alignment['level']): string {
   const key = `level_${level}`
   const text = t(key)

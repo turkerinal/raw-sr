@@ -1,0 +1,25 @@
+[package]
+name = "raw-sr-engine"
+version = "0.5.0-beta.1"
+license = "Apache-2.0"
+edition = "2024"
+rust-version = "1.89"
+
+[features]
+default = ["gpu"]
+gpu = ["dep:bytemuck", "dep:pollster", "dep:wgpu"]
+
+[dependencies]
+bytemuck = { version = "1.22", features = ["derive"], optional = true }
+nalgebra = { version = "0.33", default-features = false, features = ["std"] }
+png = "0.17"
+pollster = { version = "0.4", optional = true }
+rawler = "0.8"
+rayon = "1.10"
+rustfft = "6.2"
+thiserror = "2"
+tiff = { version = "0.10", default-features = false }
+wgpu = { version = "24", optional = true }
+
+[dev-dependencies]
+tempfile = "3"

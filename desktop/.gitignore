@@ -2,6 +2,8 @@ node_modules/
 out/
 dist/
 release/
+src-tauri/gen/
+src-tauri/target/
 *.log
 __pycache__/
 .pytest_cache/

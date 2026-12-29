@@ -1,7 +1,3 @@
-/**
- * Motion sufficiency feedback: the engine's verdict plus average/max shift
- * between frames. SPEC §10.
- */
 import type { MotionInfo } from '../../api/types'
 import { Badge } from '../../ui'
 import { t, tMessage } from '../../i18n'
